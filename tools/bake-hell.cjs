@@ -412,6 +412,15 @@ async function bakeCells(srcRel, outRel, xbands, CW, CH, foot) {
      xuống mặt đất nên bbox in ra ở đây là số liệu phải chép vào MGT_BOX. */
   for (const k of ['ai_audit', 'antiscam', 'firewall', 'routing'])
     await bakeFlat('assets/img/station_' + k + '.png', 'assets/img/baked/station_' + k + '.png', 0);
+  /* V50: ĐỒ TRANG TRÍ GIÁNG SINH (1 hàng × 2 cột trên nền trắng thuần):
+     cột 0 = Cây Thông Noel, cột 1 = Người Tuyết. Flood-fill tẩy nền từ 4 biên
+     của TỪNG Ô + feather 2px giống hai sheet Quỷ/NPC. Nguồn WebP VP8X
+     1376x768 (đo bằng tools/_v50_probe.cjs): cây thông mực 141..611 ×
+     48..700, người tuyết 822..1222 × 143..623 → chia đôi tại x=688 là mỗi ô
+     một món, không cụm nào cắt ngang. Ô ra 256x280, nét cao 260px neo ĐÁY tại
+     dòng 272 nên weather-noel.js chỉ việc hạ đáy sprite xuống điểm chân. */
+  await bake('assets/img/xmas_props.png', 'assets/img/baked/xmas_props.png',
+    2, 1, 256, 280, 272, 260, 3000);
   const bg = await readRGBA(path.join(ROOT, 'assets/img/hell_bg.png'));
   const bgPng = new PNG({ width: bg.w, height: bg.h });
   bgPng.data = Buffer.from(bg.d);

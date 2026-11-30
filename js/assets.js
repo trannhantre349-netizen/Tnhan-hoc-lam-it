@@ -144,7 +144,12 @@ const ASSETS = {
   stAiAudit: 'assets/img/baked/station_ai_audit.png?v=1',
   stAntiScam: 'assets/img/baked/station_antiscam.png?v=1',
   stFirewall: 'assets/img/baked/station_firewall.png?v=1',
-  stRouting: 'assets/img/baked/station_routing.png?v=1'
+  stRouting: 'assets/img/baked/station_routing.png?v=1',
+  /* V50: ĐỒ GIÁNG SINH (cột 0 Cây Thông Noel, cột 1 Người Tuyết) — lưới 2x1, ô
+     256x280, nét cao đúng 260px và ĐÁY nét nằm tại dòng 272 của ô nên
+     weather-noel.js chỉ việc hạ đáy sprite xuống điểm chân. Thiếu ảnh thì Noel
+     vẫn có tuyết rơi + tuyết đọng, chỉ mất hai món trang trí. */
+  xmasProps: 'assets/img/baked/xmas_props.png?v=1'
 };
 
 const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null };
@@ -351,6 +356,9 @@ function loadOne(src) {
   ['stAiAudit', 'stAntiScam', 'stFirewall', 'stRouting'].forEach(k => {
     loadOne(ASSETS[k]).then(im => { IMG[k] = im; });
   });
+  /* V50: Cây Thông + Người Tuyết — cũng nạp ngoài jobs (chế độ Noel mới dùng,
+     thiếu ảnh thì weather-noel.js bỏ qua hai món, tuyết vẫn rơi bình thường). */
+  loadOne(ASSETS.xmasProps).then(im => { IMG.xmasProps = im; });
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

@@ -146,14 +146,21 @@
 /* ---------- 1. CẤU HÌNH ---------- */
 /* Cổng đặt ở CHÂN BẬC TAM CẤP trước cửa Học Viện CCNA, không nằm giữa quảng
    trường nữa (chỗ cũ (560,380) chắn lối đi giữa đài phun nước và bãi đáp).
-   Đo trên ảnh cover-crop 960x600 của bg_city.png (1536x960 × 0.625):
-     thềm cửa  y ≈ 160 · các bậc 160..192 · mép bậc cuối 192 · trục cầu thang x ≈ 351
+   Đo lại trên ảnh bg_city.png mới (WebP 1264x848 co về khung 960x600 WORLD,
+   script tools/_v49_crop.mjs, vùng x 320..460 / y 130..230):
+     mặt thềm  y ≈ 150 · các bậc 150..190 · mép bậc cuối y ≈ 190
+     trục cầu thang x ≈ 379 (vế trái 352, vế phải 406)
+     bồn hoa hai bên x 320..350 và 410..450 (y 140..190) → cổng không đè lên
    IP_GATE là tâm HITBOX tính bằng ĐIỂM VA CHẠM (S.p.x+10, S.p.y+18) nên vòng
-   r=34 phủ đúng bậc thang (ĐIỂM CHÂN 158..226) — đứng xa trên quảng trường thì
-   [E] không bật. dy: vòm đá vẽ thấp hơn hitbox 10px để chân vòm đặt đúng mặt
-   thềm; s: co toàn bộ hình vòm còn 60% để không che biển đồng hồ và huy hiệu
-   sách của mặt tiền (vòm gốc cao 128px, từ y=196 lên tới y=68 là chìm hết tòa nhà). */
-const IP_GATE = { x: 351, y: 186, r: 34, dy: 10, s: .6 };
+   r=34 phủ đúng bậc thang (ĐIỂM CHÂN 158..230) — đứng xa trên quảng trường thì
+   [E] không bật. y=196 CHỨ KHÔNG PHẢI 188: hộp va chạm ACADEMY kết thúc ở y
+   150 mà nút [E] toà nhà bật trong bán kính 40px và LUÔN thắng cổng (bên dưới),
+   đặt 188 thì đứng trước cửa Thánh Đường chỉ hiện "HỌC VIỆN CCNA" — 196 cách
+   mép hộp 46px nên cổng giành được nút [E]. dy: vòm đá vẽ thấp hơn hitbox 10px
+   để chân vòm đặt đúng mặt thềm; s: co toàn bộ hình vòm còn 60% để không che
+   biển đồng hồ và huy hiệu sách của mặt tiền (vòm gốc cao 128px, thu về 77px,
+   từ y=206 lên tới y=129 là vừa đủ phủ bậc thang mà không chìm hết tòa nhà). */
+const IP_GATE = { x: 379, y: 196, r: 34, dy: 10, s: .6 };
 const IP_BGM_URL = 'assets/sfx/inpeace_bgm.mp3';
 const IP_VOL = .55;                                    // mức nhạc trong Thánh Đường
 const IP_FADE = 900;                                   // ms cắt cảnh vào/ra

@@ -2800,7 +2800,11 @@ const AMB_H = ['#1e293b', '#4a2c14', '#78350f', '#0f172a', '#a16207', '#312e81',
 const AMB_S = ['#f97316', '#14b8a6', '#8b5cf6', '#ec4899', '#84cc16', '#eab308', '#06b6d4', '#f43f5e', '#6366f1', '#22c55e', '#fb923c', '#0ea5e9'];
 for (let i = 0; i < 40; i++) ROLE_C['a' + i] = [AMB_H[(i * 3) % AMB_H.length], AMB_S[(i * 5) % AMB_S.length]];
 const AMBS = {};
-const AMB_RING = [[320, 146], [640, 146], [726, 232], [726, 372], [640, 456], [320, 456], [234, 372], [234, 232]];
+/* V49: vòng đi dạo đo lại theo ảnh nền mới — ôm quanh đài phun nước (bệ
+   x 408..552 / y 259..360) và luồn giữa các hộp va chạm mới:
+   LAB trái 216 · VP Kinh Doanh phải 278 · DATA CENTER trái 680 · ISP trái
+   692 · cabin NOC/SOC trái 562 · bãi đáp dưới 180. */
+const AMB_RING = [[240, 300], [272, 236], [648, 236], [664, 300], [660, 372], [540, 420], [332, 452], [292, 404]];
 function ambBuild(sc) {
   const mk = (role, fx, fy, o) => {
     const n = Object.assign({ role, fx, fy, dir: 1, ph: 0, moving: false, wait: Math.random() * 3, v: 40, i: 0, sayT: 0, say: '', cool: Math.random() * 3, chat: 4 + Math.random() * 8, kind: 'walk', act: '', sit: false, path: null }, o);
@@ -2810,9 +2814,9 @@ function ambBuild(sc) {
   const rot = (a, k) => a.slice(k).concat(a.slice(0, k));
   if (sc === 'WORLD') return [
     mk('a0', 0, 0, { path: AMB_RING, i: 1, v: 44 }), mk('a1', 0, 0, { path: AMB_RING.slice().reverse(), i: 1, v: 38 }), mk('a2', 0, 0, { path: rot(AMB_RING, 3), i: 1, v: 50 }),
-    mk('a3', 0, 0, { path: [[70, 175], [230, 175]], i: 1, v: 40 }), mk('a4', 0, 0, { path: [[890, 175], [706, 175]], i: 1, v: 46 }),
-    mk('a5', 0, 0, { path: [[70, 440], [890, 440]], i: 1, v: 52 }), mk('a6', 0, 0, { path: [[890, 440], [70, 440]], i: 1, v: 42 }),
-    mk('a7', 440, 364, { kind: 'chat', dir: 1 }), mk('a8', 468, 364, { kind: 'chat', dir: -1 })];
+    mk('a3', 0, 0, { path: [[70, 195], [230, 195]], i: 1, v: 40 }), mk('a4', 0, 0, { path: [[890, 197], [706, 197]], i: 1, v: 46 }),
+    mk('a5', 0, 0, { path: [[300, 440], [540, 440]], i: 1, v: 52 }), mk('a6', 0, 0, { path: [[540, 440], [300, 440]], i: 1, v: 42 }),
+    mk('a7', 440, 380, { kind: 'chat', dir: 1 }), mk('a8', 468, 380, { kind: 'chat', dir: -1 })];
   // Đám đông văn phòng: bám theo đúng vị trí nội thất trong ảnh nền mới
   if (sc === 'OFFICE') return [
     mk('a3', 150, 142, { kind: 'recep', dir: -1 }), mk('a9', 690, 470, { kind: 'drink', act: 'drink' }),
@@ -3484,12 +3488,15 @@ function drawStreet() {
 }
 function drawGate() {
   const b = Math.sin(Date.now() / 300) * 2;
-  // Tọa độ mới: x = 500, y = 535 (nằm ngay giữa lòng đường dưới đáy)
-  izb(500, 535 + b, 126, 26, 9, '#f59e0b', 'rgba(255,255,255,.3)');
+  /* V49: đo pixel ảnh nền mới (tắt drawGate rồi đo lại) — lòng đường nhựa
+     x 407..545, vạch qua đường 7 sọc trắng x 420..530 / y 437..470, nét kẻ tim
+     từ y 487. Dải "PHỐ JOB DẠO" vẽ sát mép dưới khung (574..596) để không che
+     nhân vật đang đứng trên vạch. */
+  izb(419, 574 + b, 110, 22, 9, '#f59e0b', 'rgba(255,255,255,.3)');
   ctx.fillStyle = '#1b1202';
   ctx.font = 'bold 10.5px ' + IZF;
   ctx.textAlign = 'center';
-  ctx.fillText('⬇ PHỐ JOB DẠO', 563, 552 + b);
+  ctx.fillText('⬇ PHỐ JOB DẠO', 474, 589 + b);
   ctx.textAlign = 'left';
   if (targetAct && targetAct.t === 'to_street') drawPrompt('[E] Ra phố cài Win dạo');
 }
@@ -3680,7 +3687,9 @@ update = function () {
       // đứng cạnh Cyber-T-Rex thì nó giành nhãn [E] (toà nhà DATA CENTER ngay sau lưng)
       if (IMG.creatures && Math.hypot(S.p.x + 10 - CRE.rex.x, S.p.y + 18 - CRE.rex.y) < 66)
         targetAct = { t: 'cre_rex', txt: '[E] CON QUÁI 404' };
-      if (!targetAct && S.p.x > 460 && S.p.x < 620 && S.p.y > 510) targetAct = { t: 'to_street' };
+      /* V49: [E] mở khi bàn chân (S.p.x+10, S.p.y+30) chạm vạch qua đường thật
+         x 420..530 / y 444..470 (mép nhựa 442) rồi kéo xuống hết lòng đường. */
+      if (!targetAct && S.p.x > 410 && S.p.x < 520 && S.p.y > 414) targetAct = { t: 'to_street' };
     }
   } catch (e) {}
 };
@@ -3702,8 +3711,10 @@ doAction = function () {
   }
   if (targetAct && targetAct.t === 'from_street') {
     S.scene = 'WORLD';
-    S.p.x = 540;
-    S.p.y = 500;
+    /* V49: Về Khu 1 thả NGAY GIỮA vạch qua đường thật (x 420..530 / y 444..470):
+       điểm chân (475, 455) = nhân vật (465, 425). */
+    S.p.x = 465;
+    S.p.y = 425;
     setZone('1. THÀNH PHỐ', 'Network City (World Map)');
     beep(380);
     return;
@@ -5131,10 +5142,15 @@ function drawLunarBase() {
 /* ====================================================
    BÃI ĐÁP PHI THUYỀN Ở KHU 1 + VẬT LÝ
    ==================================================== */
-/* Cản vô hình rộng hơn nền bãi đáp: mép dưới của ô chặn nằm DƯỚI thảm 40px
-   để nhãn [E] (vẽ tại S.p.y-36 trong engine.render) không bao giờ bị bãi
-   đáp vẽ sau đó che mất. */
-const LU_PAD = { cx: 640, cy: 278, rx: 78, ry: 24, box: [562, 186, 156, 172], tx: 640, ty: 372, tr: 62 };
+/* V49 — đo lại bằng tools/_v49_pad.mjs trên CHÍNH ảnh bg_city.png (không qua
+   canvas nên không dính overlay): sân bê tông khung ngoài x 512..706 / y 48..152
+   (+ vỉa dốc xuống 157..174 ở x 580..640), ô đáp kẻ sọc vàng-đen nằm ở
+   x 547..674 / y 62..140 → tâm (609, 100).
+   - box  = đúng khối bê tông → nhân vật không bao giờ đứng lên mái bãi đáp.
+   - iw/ih = nửa rộng/cao ô đáp THẬT, vẽ 4 đèn corner. Không dùng rx-34/ry-37 nữa
+     vì từ 1.101 rx/ry theo khung ngoài nên kéo đèn lệch khỏi vạch vàng.
+   - tx/ty = chỗ đứng dưới dốc lên tàu (chân 190) nên không bao giờ overlap tàu. */
+const LU_PAD = { cx: 609, cy: 100, rx: 97, ry: 52, iw: 63, ih: 39, box: [512, 48, 194, 104], tx: 609, ty: 190, tr: 62 };
 const _luBoxCollides = boxCollides;
 boxCollides = function (nx, ny) {
   if (_luBoxCollides(nx, ny)) return true;
@@ -5143,28 +5159,28 @@ boxCollides = function (nx, ny) {
 };
 function drawWorldPad() {
   const t = Date.now() / 1000, P = LU_PAD;
-  ctx.fillStyle = 'rgba(4,10,22,.45)'; ellipsePath(ctx, P.cx, P.cy + 6, P.rx + 8, P.ry + 5); ctx.fill();
-  ctx.fillStyle = '#1b2740'; ellipsePath(ctx, P.cx, P.cy, P.rx, P.ry); ctx.fill();
-  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.setLineDash([12, 9]);
-  ellipsePath(ctx, P.cx, P.cy, P.rx - 5, P.ry - 3); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(56,189,248,.5)'; ctx.lineWidth = 2;
-  ellipsePath(ctx, P.cx, P.cy, P.rx * .55, P.ry * .55); ctx.stroke();
+  /* Nền bãi đáp đã có sẵn trong ảnh (sân bê tông + vạch vàng-đen) nên bản cũ
+     vẽ elip navy + vòng đứt màu vàng lên trên nay bị xoá: chỉ còn 4 đèn corner
+     nhấp nháy đặt đúng 4 góc khu đáp, con tàu, biển nhãn và đèn beacon. */
   for (let i = 0; i < 4; i++) {
-    const a = Math.PI * .25 + i * Math.PI * .5;
-    const lx = P.cx + Math.cos(a) * (P.rx - 12), ly = P.cy + Math.sin(a) * (P.ry - 4);
+    const sx = i % 2 ? 1 : -1, sy = i < 2 ? -1 : 1;
+    const lx = P.cx + sx * P.iw, ly = P.cy + sy * P.ih;
     const on = Math.sin(t * 3 + i * 1.57) > 0;
     ctx.fillStyle = on ? '#fde047' : 'rgba(120,113,50,.6)';
     ctx.beginPath(); ctx.arc(lx, ly, 3.4, 0, 7); ctx.fill();
   }
-  ctx.fillStyle = 'rgba(23,63,102,.35)'; ellipsePath(ctx, P.cx, P.cy + 4, P.rx * .8, P.ry * .7); ctx.fill();
-  /* Tàu đặt cao hơn mép thảm: nhãn [E] của engine vẽ tại S.p.y-36 mà nhân vật bị
-     ô chặn giữ từ y=348, nên đáy tàu (288) không bao giờ bị nhãn che ngược lại. */
-  luShip(ctx, P.cx, P.cy - 62, 92, 0.5);
-  ctx.font = 'bold 10px ' + IZF; ctx.textAlign = 'center'; ctx.fillStyle = '#dbeafe';
-  ctx.fillText('🚀 BÃI ĐÁP PHI THUYỀN', P.cx, P.cy + P.ry - 4); ctx.textAlign = 'left';
+  /* V49: tàu cao 88px nên đặt tâm ở cy-8 → thân tàu y 48..136 nằm gọn trong khối
+     bê tông (48..152) và ĐÁY TÀU (136) cao hơn đỉnh đầu nhân vật đứng sát mép dưới
+     (đầu 142) → tàu không bao giờ che nhân vật. */
+  luShip(ctx, P.cx, P.cy - 8, 88, 0.5);
+  const near = Math.hypot(S.p.x + 10 - P.tx, S.p.y + 18 - P.ty) < P.tr;
+  if (!near) {
+    ctx.font = 'bold 10px ' + IZF; ctx.textAlign = 'center'; ctx.fillStyle = '#dbeafe';
+    ctx.fillText('🚀 BÃI ĐÁP PHI THUYỀN', P.cx, P.cy + P.ry + 26); ctx.textAlign = 'left';
+  }
   const glow = .5 + Math.sin(t * 4) * .5;
   ctx.fillStyle = alphaC('#4ade80', .3 + glow * .5);
-  ctx.beginPath(); ctx.arc(P.cx, P.cy - 108, 3 + glow, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(P.cx, P.cy - 60, 3 + glow, 0, 7); ctx.fill();
 }
 
 /* ====================================================
@@ -7863,17 +7879,20 @@ Object.assign(AMB_K, { lun: AMB_LUN });
    p = các điểm đi (toạ độ bàn chân, khung 960x600), n = số người dùng chung làn,
    v = tốc độ px/giây, k = kind thoại, gz = kỹ sư Mặt Trăng (mũ + lơ lửng). */
 const AMB_FLEET = {
-  /* Quảng trường: nền bg_city.png — vòng đài phun nước, vỉa hè bắc, dải nam */
+  /* Quảng trường: nền bg_city.png mới — mọi làn nằm ngoài 8 hộp va chạm
+     (OFFICE 62..220/8..177 · ACADEMY 262..502/8..150 · IT 758..935/8..180 ·
+      HARDWARE 48..208/212..344 · DC 688..922/215..366 · SALES 85..270/395..535 ·
+      ISP 700..910/408..535 · NOC 570..625/425..515) và ngoài đài phun 408..552/258..354 */
   WORLD: [
     { p: AMB_RING, n: 2, v: 46, i: 2 },
-    { p: [[726, 372], [640, 456], [320, 456], [234, 372], [234, 232], [320, 146], [640, 146], [726, 232]], n: 2, v: 38, i: 1 },
-    { p: [[270, 205], [700, 205]], n: 2, v: 44 },
-    { p: [[700, 205], [270, 205]], v: 40 },
-    { p: [[240, 495], [400, 495]], n: 2, v: 42 },
-    { p: [[560, 495], [700, 495]], v: 38 },
-    { p: [[890, 440], [726, 440]], v: 40 },
-    { p: [[234, 440], [234, 205]], v: 36 },
-    { p: [[830, 470]], k: 'chat' }
+    { p: [[260, 250], [350, 190], [600, 190], [660, 255], [665, 410], [545, 400], [380, 480], [285, 410]], n: 2, v: 38, i: 1 },
+    { p: [[270, 205], [660, 205]], n: 2, v: 44 },
+    { p: [[660, 205], [270, 205]], v: 40 },
+    { p: [[300, 495], [400, 495]], n: 2, v: 42 },
+    { p: [[642, 470], [676, 470]], v: 38 },
+    { p: [[660, 430], [660, 520]], v: 40 },
+    { p: [[300, 430], [240, 300]], v: 36 },
+    { p: [[655, 455]], k: 'chat' }
   ],
   /* Phố Ngoài: vỉa hè 270..352 và bãi cỏ 458..600, tuyệt đối không đặt làn giữa
      lòng đường 352..447 vì xe cộ chạy thật ở hai làn 401/425 */

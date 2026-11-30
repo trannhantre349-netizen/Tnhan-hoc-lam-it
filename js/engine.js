@@ -214,21 +214,24 @@ const SPR_DATA = {
 };
 
 
-/* ============ WORLD LAYOUT ============ */
+/* ============ WORLD LAYOUT ============
+   V49: hộp va chạm ĐO BẰNG đầu dò RGB (tools/_v49_rgb.mjs) trên ảnh nền mới.
+   bg_city.png thật là WebP 1264x848 và reskin.js lát căng ra khung 960x600
+   (screen = ảnh × 960/1264, × 600/848). Mỗi hộp = KHỐI TRÙ của toà nhà tính cả
+   mái: mép trên = nóc sau, mép dưới = chân tường trước (bậc thềm để bỏ trống
+   cho nhân vật đứng bấm [E]). Điểm va chạm của người chơi là (x+10, y+18) lề 8px. */
 const blds = [
-  { id: 'OFFICE',   name: 'VP KẾ TOÁN',     x: 20,  y: 30,  w: 190, h: 105, c: '#f5a524', style: 'office' },
-  { id: 'ACADEMY',  name: 'HỌC VIỆN CCNA',  x: 290, y: 30,  w: 200, h: 105, c: '#a855f7', style: 'academy' },
-  { id: 'IT',       name: 'TRỤ SỞ IT',      x: 740, y: 30,  w: 200, h: 105, c: '#38bdf8', style: 'modern' },
-  { id: 'HARDWARE', name: 'LAB PHẦN CỨNG',  x: 20,  y: 240, w: 190, h: 130, c: '#22c55e', style: 'hardware' },
-  { id: 'DC',       name: 'DATA CENTER',    x: 740, y: 240, w: 200, h: 130, c: '#0ea5e9', style: 'datacenter' },
-  { id: 'SALES',    name: 'VP KINH DOANH',  x: 20,  y: 490, w: 190, h: 90,  c: '#10b981', style: 'sales' },
-  { id: 'ISP',      name: 'TRẠM MẠNG ISP',  x: 740, y: 490, w: 200, h: 90,  c: '#ef4444', style: 'isp' },
-  /* NOC/SOC chỉ là KHỐI VA CHẠM + biển hiệu: ảnh toà nhà không có trong nền AI
-     (bản reskin của drawBuilding không vẽ sprite), nên hộp này phải đúng bằng cụm
-     bồn cây trước quảng trường. Hộp rộng 380 từng phủ kín cả dải qua đường → tường
-     vô hình chặn lối xuống bến xe "PHỔ JOB DẠO" (trigger cần y > 510, x 460..620).
-     cx vẫn 480 và b.y vẫn 468 → biển hiệu giữ nguyên chỗ cũ. */
-  { id: 'NOC_SOC',  name: 'TRUNG TÂM NOC/SOC', x: 420, y: 468, w: 120, h: 40,  c: '#f43f5e', style: 'modern' }
+  { id: 'OFFICE',   name: 'VP KẾ TOÁN',     x: 62,  y: 8,   w: 158, h: 169, c: '#f5a524', style: 'office' },
+  { id: 'ACADEMY',  name: 'HỌC VIỆN CCNA',  x: 262, y: 8,   w: 240, h: 142, c: '#a855f7', style: 'academy' },
+  { id: 'IT',       name: 'TRỤ SỞ IT',      x: 758, y: 8,   w: 177, h: 172, c: '#38bdf8', style: 'modern' },
+  { id: 'HARDWARE', name: 'LAB PHẦN CỨNG',  x: 48,  y: 212, w: 160, h: 132, c: '#22c55e', style: 'hardware' },
+  { id: 'DC',       name: 'DATA CENTER',    x: 688, y: 215, w: 234, h: 151, c: '#0ea5e9', style: 'datacenter' },
+  { id: 'SALES',    name: 'VP KINH DOANH',  x: 85,  y: 395, w: 185, h: 140, c: '#10b981', style: 'sales' },
+  { id: 'ISP',      name: 'TRẠM MẠNG ISP',  x: 700, y: 408, w: 210, h: 127, c: '#ef4444', style: 'isp' },
+  /* NOC/SOC = cabin bảo vệ mái xanh. Hộp khít đúng cabin (55x90) chứ KHÔNG phủ
+     ngang đường: mặt nhựa đo được x 413..533 chạy từ y 423 xuống tận mép dưới,
+     vạch qua đường x 417..530 / y 432..458 — lối xuống Phố Ngoài phải thông. */
+  { id: 'NOC_SOC',  name: 'TRUNG TÂM NOC/SOC', x: 570, y: 425, w: 55, h: 90,  c: '#f43f5e', style: 'modern' }
 ];
 
 /* ============ PRE-RENDER WORLD BG ============ */
@@ -296,8 +299,21 @@ const BLD_META = {
   NOC_SOC:  { icon: '🛡️', accent: '#f43f5e', open: true, desc: 'Giám sát Firewall & cân bằng tải' }
 };
 
-// Đài phun nước trung tâm (có va chạm – không đi xuyên qua được)
-const FOUNTAIN = { x: 480, y: 300, rx: 68, ry: 44 };
+// Đài phun nước trung tâm (có va chạm – không đi xuyên qua được).
+// V49 đo từ ảnh mới: vòi nước x 448..512 / y 275..335, vòng bồn hoa + thành đá
+// quét ngang x 408..552 (cx 480, rx 72) và dọc y 259..360 (cy 310, ry 50).
+const FOUNTAIN = { x: 480, y: 306, rx: 72, ry: 48 };
+
+/* V49 — Dải sân trước HỌC VIỆN CCNA nằm ngay mép trên của vùng đi bộ (chân
+   nhân vật chạm y 166) nên nếu chỉ chặn khối nhà y 8..150 thì nhân vật đi XUYÊN
+   qua 2 gốc anh đào + dàn ghế đá + thùng rác + trụ đèn trong ảnh. Hai hộp này đo
+   từ bg_city.png: cụm trái x 256..348 (chậu hoa + gốc cây + ghế), cụm phải
+   x 412..510 (ghế + gốc cây + thùng rác + trụ đèn), cả hai y 150..200.
+   Lối vào bậc thềm giữa x 340..420 (IP_GATE 379,196 + điểm [E] 382,166) vẫn thông. */
+const WORLD_PROPS = [
+  [256, 150, 92, 50],
+  [412, 150, 98, 50]
+];
 
 /* ==================== SPRITE KENNEY (nạp ảnh) ==================== */
 /* NOC/SOC dùng lại sprite toà nhà modern của TRỤ SỞ IT (chưa có bản riêng) */
@@ -1011,6 +1027,12 @@ function resetInput() {
    Hộ lan đã gỡ nên đi thông từ vỉa hè xuống tận bãi cỏ: thân trên
    240..545, chân tới 575 vẫn còn trên mặt cỏ (600). */
 const SCENE_WALK = {
+  /* Khu 1 (ảnh nền mới): dải đi bộ kẹp hẳn trong quảng trường nhựa, không cho
+     nhân vật lẻn vào rìa cây quanh bản đồ (hàng cây chiếm x<~55, x>~935,
+     y<~20 và dải cây dọc mép dưới từ ~y565). minY 148 = ngay chân tường dãy
+     tòa nhà bắc — vẫn vào được [E] của OFFICE/ACADEMY/IT. maxX chỉ 905 vì
+     S.p.x là góc trái sprite, thân người rộng tới +20. */
+  WORLD: { minX: 55, maxX: 905, minY: 148, maxY: 545, spawnY: 430 },
   STREET: { minY: 240, maxY: 545, spawnY: 282 },
   // Văn phòng: dải tường + cửa kính chiếm 0..62 của ảnh nền → thân trên không dưới 56
   OFFICE: { minY: 56, maxY: 552, spawnY: 520 },
@@ -1329,11 +1351,43 @@ function cornerSlidePush(sc, pcx, pcy, axis) {
 function boxCollides(nx, ny) {
   const cx = nx + 10, cy = ny + 18, r = 8;
   for (const b of blds) if (b.x - r < cx && b.x + b.w + r > cx && b.y - r < cy && b.y + b.h + r > cy) return true;
+  for (const b of WORLD_PROPS) if (b[0] - r < cx && b[0] + b[2] + r > cx && b[1] - r < cy && b[1] + b[3] + r > cy) return true;
   // đài phun nước trung tâm (va chạm hình elip)
   const dx = (cx - FOUNTAIN.x) / (FOUNTAIN.rx + r);
   const dy = (cy - FOUNTAIN.y) / (FOUNTAIN.ry + r);
   if (dx * dx + dy * dy < 1) return true;
   return false;
+}
+
+/* V49: chỗ đứng an toàn trước cửa toà nhà khi từ trong bước ra Khu 1.
+   Hồi cũ chỉ thử 3 điểm cố định (trước cửa → trên mái → giữa quảng trường),
+   mà ảnh nền mới xếp DC áp ISP, IT áp DC, OFFICE áp HARDWARE (lối go chỉ
+   33..42px) nên cả hai đều rơi vào hộp kế bên → nhân vật bị nhốt trong tường.
+   Ở đây quét dải 10..62px ngay trước bậc thềm và chỉ nhận điểm THOẢ MÃN
+   ĐỒNG THỜI: không vướng boxCollides của BẤT KỲ hộp nào, nằm trong dải đi bộ
+   WORLD, và GẦN TOÀ NHÀ NÀY HƠN MỌI TOÀ NHÀ KHÁC — vì nút [E] dưới đây chọn
+   theo khoảng cách, nếu điểm rơi vào giữa hai khối thì ra khỏi OFFICE lại
+   nhận prompt của HARDWARE. */
+function bldEdgeDist(b, cx, cy) {
+  return Math.hypot(Math.max(b.x - cx, 0, cx - (b.x + b.w)), Math.max(b.y - cy, 0, cy - (b.y + b.h)));
+}
+function worldExitSpot(b) {
+  const wb = SCENE_WALK.WORLD, doorX = b.x + b.w / 2, half = Math.min(90, b.w / 2);
+  let best = null, bestScore = 1e9;
+  for (let cy = b.y + b.h + 10; cy <= b.y + b.h + 62; cy += 6) {
+    for (let dx = -half; dx <= half; dx += 6) {
+      const x = doorX + dx - 10, y = cy - 18;
+      if (x < wb.minX || x > wb.maxX || y < wb.minY || y > wb.maxY) continue;
+      if (boxCollides(x, y)) continue;
+      const d = bldEdgeDist(b, x + 10, y + 18);
+      let other = 1e9;
+      for (const o of blds) if (o !== b) other = Math.min(other, bldEdgeDist(o, x + 10, y + 18));
+      if (other <= d) continue;
+      const score = d + Math.abs(dx) * .12;
+      if (score < bestScore) { bestScore = score; best = { x: x, y: y }; }
+    }
+  }
+  return best || { x: 480, y: 430 };
 }
 
 /* ============ UPDATE LOOP ============ */
@@ -1407,7 +1461,11 @@ function update() {
      sát mép mới; mọi cảnh khác vẫn vẽ trong 960 → 925 y hệt cũ. Guard typeof vì
      update() chạy ngay lúc engine.js parse, khi widescreen.js chưa tồn tại. */
   const _xHi = (typeof vsLogicalW === 'function' ? vsLogicalW() : 960) - 35;
-  const nx = Math.max(15, Math.min(_xHi, S.p.x + mx * _v));
+  /* WORLD có rìa cây hai bên → kẹp trục X theo SCENE_WALK.WORLD.minX/maxX.
+     Các cảnh cuộn (STREET/INPEACE/HELL) không có minX nên vẫn từ 15 như cũ. */
+  const _xLo = _wb && _wb.minX ? _wb.minX : 15;
+  const _xTop = _wb && _wb.maxX ? Math.min(_xHi, _wb.maxX) : _xHi;
+  const nx = Math.max(_xLo, Math.min(_xTop, S.p.x + mx * _v));
   const ny = Math.max(_yLo, Math.min(_yHi, S.p.y + my * _v));
   if (S.scene === 'WORLD') {
     if (!boxCollides(nx, S.p.y)) S.p.x = nx;
@@ -1438,11 +1496,12 @@ function update() {
   targetAct = null;
   if (S.scene === 'WORLD') {
     const cx = S.p.x + 10, cy = S.p.y + 18;
+    let nearB = null, nearD = 40;
     blds.forEach(b => {
-      const dx = Math.max(b.x - cx, 0, cx - (b.x + b.w));
-      const dy = Math.max(b.y - cy, 0, cy - (b.y + b.h));
-      if (Math.hypot(dx, dy) < 40) targetAct = { t: 'bld', d: b };
+      const d = bldEdgeDist(b, cx, cy);
+      if (d < nearD) { nearD = d; nearB = b; }
     });
+    if (nearB) targetAct = { t: 'bld', d: nearB };
   } else if (S.scene === 'OFFICE') {
     if (Math.hypot(S.p.x - 290, S.p.y - 175) < 55) targetAct = { t: 'lan' };
     if (S.p.x > 740 && S.p.y < 120) targetAct = { t: 'to_net' };
@@ -2060,12 +2119,9 @@ function doAction() {
     S.scene = 'WORLD'; beep(380);
     const b = blds.filter(x => x.id === S.lastBld)[0];
     if (b) {
-      let ex = Math.max(30, Math.min(890, b.x + b.w / 2 - 10));
-      let ey = Math.min(548, b.y + b.h + 30);
-      if (boxCollides(ex, ey)) ey = Math.max(45, b.y - 36);
-      if (boxCollides(ex, ey)) { ex = 480; ey = 392; }
-      S.p.x = ex; S.p.y = ey;
-    } else if (S.p.x < 200) { S.p.x = 130; S.p.y = 370; } else { S.p.x = 130; S.p.y = 175; }
+      const sp = worldExitSpot(b);
+      S.p.x = sp.x; S.p.y = sp.y;
+    } else if (S.p.x < 200) { S.p.x = 130; S.p.y = 360; } else { S.p.x = 130; S.p.y = 190; }
     setZone('1. THÀNH PHỐ', 'Network City (World Map)');
   } else if (targetAct.t === 'ig_station') {
     const g = INTERIORS[targetAct.id].station.game;

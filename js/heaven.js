@@ -22,11 +22,13 @@
    S.p.y+18) — mọi bán kính dưới đây đều tính theo ĐIỂM TÂM đó, không
    tính theo góc trên-trái của sprite.
 
-   * WORLD : HV_BEAM (352,425) — dải vỉa hè trống nhất quảng trường.
-     Đã chấm bằng script Node đo ảnh nền (giải mã PNG, phân loại ô 24x24):
-     100% ô chân + 100% cột 170px phía trên là nền đá sáng, không đè cây/cửa/tàu.
-     Cách bãi đáp phi thuyền LU_PAD (640,278) 297px → hai trigger
-     không bao giờ cùng kích hoạt.
+   * WORLD : HV_BEAM (348,470) — dải nền đá trống bên TRÁI đài phun nước,
+     đo lại trên ảnh bg_city.png mới (WebP 1264x848 co về 960x600):
+     ô chân và cột 172px phía trên không đè ghế đá (x 232..252), bồn hoa Học
+     Viện (y 140..190) hay mép bệ DATA CENTER/SALES; viền ngoài đài phun bắt
+     đầu x 408 nên vòm cổng (rộng 128, trái 282 phải 410) gần như vừa khít.
+     Cách điểm [E] bãi đáp LU_PAD (601,190) 377px và cách Cổng Thánh Đường
+     IP_GATE (379,196) 276px → ba trigger không bao giờ cùng kích hoạt.
    * HEAVEN: HV_POLY là đa giác 24 đỉnh khoanh MẶT MÂY đi được, đo bằng
      Node: vùng hợp lệ (cách biên ≥9px) trải từ y 276..546, x 118..878;
      cả 4 điểm interest (bãi đáp + 3 trạm mây) đều có lề biên 44..87px
@@ -55,8 +57,8 @@
 /* ---------- 1. CẤU HÌNH TOẠ ĐỘ ---------- */
 const HV_CFG = { fade: 1000 };                       // tổng thời lượng fade trắng (ms)
 
-/* Cột sáng ở WORLD (Khu 1). Không có va chạm — đi xuyên được, chỉ là bẫy [E]. */
-const HV_BEAM = { x: 352, y: 425, r: 58 };
+/* Cổng sáng ở WORLD (Khu 1). Không có va chạm — đi xuyên được, chỉ là bẫy [E]. */
+const HV_BEAM = { x: 348, y: 470, r: 56 };
 
 /* Mặt mây đi được ở HEAVEN — đa giác kín, vẽ đúng bằng đường cong này. */
 const HV_POLY = [

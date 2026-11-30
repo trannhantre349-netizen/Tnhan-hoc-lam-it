@@ -12,7 +12,7 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
-const CACHE_NAME = 'it-game-v1.96';
+const CACHE_NAME = 'it-game-v1.108';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -39,6 +39,7 @@ const PRECACHE = [
   './js/hell.js',
   './js/mg-trends.js',
   './js/widescreen.js',
+  './js/weather-noel.js',
   // --- icon PWA ---
   './assets/img/icon-192.png',
   './assets/img/icon-512.png',
@@ -124,6 +125,9 @@ const PRECACHE = [
   // --- V45: CỔNG LÊN THIÊN ĐÀNG thay cột sáng ở Khu Trung Tâm (bakeFlat giữ
   //     nguyên khung 765x1024, nét 743x975) — bake: node tools/bake-hell.cjs ---
   './assets/img/baked/heaven_gate.png?v=1',
+  // --- V50: CÂY THÔNG NOEL + NGƯỜI TUYẾT cho chế độ Tuyết Giáng Sinh (lưới
+  //     1 hàng x 2 cột, ô 256x280, chân dòng 272) — bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/xmas_props.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy
@@ -168,7 +172,10 @@ const PRECACHE = [
   './assets/sfx/inpeace_bgm.mp3',
   // --- V42 Khu 6: nhạc Địa Ngục Trần Nhân (js/hell.js mục 17 fetch + decode
   //     một lần, loop, duck xuống 16% khi mở hộp) ---
-  './assets/sfx/hell_bgm.mp3'
+  './assets/sfx/hell_bgm.mp3',
+  // --- V50: nhạc Giáng Sinh cho chế độ ❄️ Tuyết Noel (js/weather-noel.js fetch
+  //     + decode một lần, loop, duck ~25% khi mở hộp, tắt hẳn ở Khu 5/6) ---
+  './assets/sfx/xmas_bgm.mp3'
 ];
 
 /* ---------- install: nạp trước toàn bộ, không để 1 file lỗi chặn cả app ---------- */

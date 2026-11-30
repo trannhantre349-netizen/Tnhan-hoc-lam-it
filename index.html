@@ -62,7 +62,8 @@
   </div>
   <div id="settings-menu">
     <button id="snd-btn" onclick="toggleAudio()">🔊 Âm Thanh</button>
-    <button onclick="toggleWeather()">🌤️ Đổi thời tiết</button>
+    <!-- V50: bảng chọn 4 chế độ thời tiết — js/weather-noel.js tự đổ nút vào đây -->
+    <div id="wx-pick"></div>
     <button id="fs-btn" onclick="toggleFullScreen()">⛶ Toàn màn hình</button>
     <button onclick="openCert()">🎓 Chứng chỉ CCNA</button>
     <button class="danger" onclick="confirmResetGame()">🔄 Chơi lại từ đầu</button>
@@ -627,6 +628,13 @@
      bộ, phép đổi tọa độ chuột không phải sửa một con số nào, chỉ hết vệt đen
      hai bên (và ảnh nền 1024×572 trở về đúng tỉ lệ gốc thay vì bị ép 1.6:1). -->
 <script src="js/widescreen.js"></script>
+<!-- V50: THỜI TIẾT CHUYÊN SÂU (Nắng / Mưa rào / Mưa Code Matrix / Tuyết Noel) +
+     tuyết đọng mái, dấu chân, hơi thở lạnh, cây thông & người tuyết, nhạc
+     xmas_bgm.mp3. File ADD-ONLY: chỉ bọc update/render/drawChibi/saveGame và
+     ghi đè weatherIcon/toggleWeather. Nạp SAU widescreen.js vì wxAfterRender tự
+     setTransform(vsKx()) — wrapper render() của widescreen không save/restore
+     nên nếu đứng ngoài thì lớp tuyết của V50 sẽ vẽ ở tỉ lệ 1, lệch mép phải. -->
+<script src="js/weather-noel.js"></script>
 <script>
 /* ============================================================
    PWA — đăng ký Service Worker + nút "Cài đặt ứng dụng" + chặn reload
