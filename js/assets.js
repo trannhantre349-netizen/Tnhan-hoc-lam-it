@@ -149,10 +149,27 @@ const ASSETS = {
      256x280, nét cao đúng 260px và ĐÁY nét nằm tại dòng 272 của ô nên
      weather-noel.js chỉ việc hạ đáy sprite xuống điểm chân. Thiếu ảnh thì Noel
      vẫn có tuyết rơi + tuyết đọng, chỉ mất hai món trang trí. */
-  xmasProps: 'assets/img/baked/xmas_props.png?v=1'
+  xmasProps: 'assets/img/baked/xmas_props.png?v=1',
+  /* V54: 4 BÔNG MÂY BỒNG BỀNH — nguồn WebP 1376x768 lưới 2x2 nền trắng thuần,
+     bake-hell.cjs tẩy nền bằng flood-fill 4 biên + feather 2px rồi hạ xuống ô
+     352x192 CĂN GIỮA (mây không có chân) và blur alpha 2px. Sheet ra 704x384
+     nên cloud-vfx.js cắt đúng cw = img.width / 2, ch = img.height / 2. */
+  cloudWisps: 'assets/img/baked/cloud_wisps.png?v=1',
+  /* V55: 3 BỘ ĐỒ TRANG TRÍ THEO THỜI TIẾT — mỗi file 1 hàng × 2 cột, sheet ra
+     544x280 (ô 272x280, nét cao 260px, ĐÁY nét tại dòng 272 → FOOT .9714 giống
+     hệt xmasProps nên wxProps dùng chung một phép hạ đáy):
+       wSunnyProps  c0 Xe Kem & Cà Phê IT · c1 Trụ Năng Lượng Mặt Trời
+       wRainProps   c0 Giá Ô + Vịt Vàng    · c1 Máy Phát Điện (đèn vàng nhấp nháy)
+       wMatrixProps c0 Hologram Mèo Hacker · c1 Khối Lập Phương Lượng Tử (bay)
+     Cột nào thuộc ảnh nào do weather-noel.js quyết định theo S.weather, và chỉ
+     thời tiết ĐANG BẬT mới vẽ — thiếu ảnh thì hiệu ứng vẫn chạy, chỉ mất món
+     trang trí (loadOne không chặn assetsReady). */
+  wSunnyProps: 'assets/img/baked/weather_sunny_props.png?v=1',
+  wRainProps: 'assets/img/baked/weather_rain_props.png?v=1',
+  wMatrixProps: 'assets/img/baked/weather_matrix_props.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -359,6 +376,15 @@ function loadOne(src) {
   /* V50: Cây Thông + Người Tuyết — cũng nạp ngoài jobs (chế độ Noel mới dùng,
      thiếu ảnh thì weather-noel.js bỏ qua hai món, tuyết vẫn rơi bình thường). */
   loadOne(ASSETS.xmasProps).then(im => { IMG.xmasProps = im; });
+  /* V54: 4 bông mây — cũng nạp NGOÀI jobs (264KB, chỉ Khu 1/2/4 dùng). Thiếu ảnh
+     thì cloud-vfx.js bỏ hết lớp mây sprite, tia nắng + đạp mây vẫn chạy. */
+  loadOne(ASSETS.cloudWisps).then(im => { IMG.cloudWisps = im; });
+  /* V55: 3 bộ props Nắng/Mưa/Matrix — cũng nạp NGOÀI jobs (~130-200KB mỗi sheet,
+     một thời tiết chỉ dùng một sheet). Thiếu ảnh thì weather-noel.js bỏ món
+     trang trí, mọi hiệu ứng trời/tia nắng/vũng nước/mạch PCB vẫn chạy. */
+  loadOne(ASSETS.wSunnyProps).then(im => { IMG.wSunnyProps = im; });
+  loadOne(ASSETS.wRainProps).then(im => { IMG.wRainProps = im; });
+  loadOne(ASSETS.wMatrixProps).then(im => { IMG.wMatrixProps = im; });
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

@@ -12,7 +12,37 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
-/* v1.112 (V53): js/camera-zoom.js — KÉO HẾT CẢ ĐẠI LỘ. Phần kéo vượt khung phóng
+/* v1.115 (V56): NHẠC NỀN RIÊNG THEO CHẾ ĐỘ THỜI TIẾT. Thêm
+   assets/sfx/rain_bgm.mp3 + assets/sfx/matrix_bgm.mp3 vào PRECACHE; khối nhạc
+   trong js/weather-noel.js chuyển từ một đường Noel cứng thành bảng track theo
+   S.weather (snow=xmas, rain=rain_bgm, matrix=matrix_bgm, sun=không track nào
+   nên giữ bgm.mp3 của thành phố). Always exactly ONE track: đổi chế độ là fade
+   nguồn cũ ra rồi kill, wrapper sfxBgmDuck ép SFX.gain về 0 cho tới khi nào còn
+   nhạc thời tiết, nhường Khu 5/Khu 6, duck ~25% khi mở hộp và im khi tắt loa.
+   Thiếu file mp3 chỉ console.warn, game chạy bình thường.
+   v1.114 (V55): NÂNG CẤP TOÀN DIỆN 3 CHẾ ĐỘ THỜI TIẾT trong js/weather-noel.js +
+   3 sheet props mới (baked/weather_sunny_props.png, weather_rain_props.png,
+   weather_matrix_props.png — mỗi file 1 hàng × 2 cột, bakeCells nay có fitH).
+   ☀️ Nắng: luồng nắng vàng xiên góc trên trái, 40 hạt bụi nắng/phấn hoa lơ lửng,
+   mặt nước Đài Phun Nước lấp lánh, Xe Kem & Trụ Năng Lượng, chim hót + gió nhẹ tổng
+   hợp bằng Web Audio. 🌧️ Mưa: mưa xiên 2 lớp xa-gần theo gió, bọt nước trên nóc 8
+   toà Khu 1 + mái Phố Ngoài + mặt đường, rainCover tụ vũng nước phản chiếu xanh
+   trong ~12 giây (giọt nước bắn tung khi nhân vật hay thỏ chạy qua), sấm chớp rẽ
+   nhánh 12-18 giây kèm tiếng sầm tần số thấp, Giá Ô & Vịt Vàng + Máy Phát Điện có
+   đèn vàng nhấp nháy. 💻 Matrix: thác ký tự IT (0/1/404/0xFF/SYN/ACK/ROOT) 2 tốc độ,
+   đầu trắng-xanh #bbf7d0 đuôi #22c55e, matrixCover hiện mạch PCB neon theo viền toà
+   nhà + xung gói tin chạy dọc mạch + scanline lướt, dấu chân glitch hạt pixel vuông
+   + bóng mờ kỹ thuật số, Hologram Mèo Hacker + Khối Lập Phương bay theo sin(t), blip
+   tín hiệu số. Tuyết Giáng Sinh V50 và mây V54 (js/cloud-vfx.js) giữ nguyên.
+   v1.113 (V54): thêm js/cloud-vfx.js + assets/img/baked/cloud_wisps.png — MÂY ĐA
+   TẦNG, TIA NẮNG & ĐẠP MÂY. Khu 4 Thiên Đàng có 3 tầng mây parallax (xa 4 cụm trôi
+   8-14px/s sau lưng nhân vật, dải sương giữa sàn, 2 cụm mờ quét trước màn hình), 4
+   tia nắng vàng-lệch nghiêng đung đưa theo sin(t) và hiệu ứng Đạp Mây: bụi xám của
+   vfx.js được thay bằng cụm bông trắng viền lơ + gợn mây lan hình elip khi nhân vật
+   hoặc thỏ bước trên Thiên Giới. Phố Ngoài có mây trên mái nhà (parallax 0.35 theo
+   _camX) và Khu 1/2 đổ 2-3 bóng mây dịu khi trời nắng; ụ tuyết Noel chuyển sang sprite
+   gradient mềm. Toàn bộ gradient bake sẵn vào canvas ẩn nên vẫn 60fps trên iPhone 13.
+   v1.112 (V53): js/camera-zoom.js — KÉO HẾT CẢ ĐẠI LỘ. Phần kéo vượt khung phóng
    nay được đẩy vào camera thật của game (window._camX + S.p.x trừ lại đúng số đó
    nên thế giới và nhân vật không đổi chỗ), vì vậy ở 1.0× vẫn tuốt được từ đầu tới
    cuối Phố Ngoài 2880px, Thánh Đường 2400px và Địa Ngục 2880px thay vì chỉ ±260px
@@ -29,7 +59,7 @@
    tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
    Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
    và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
-const CACHE_NAME = 'it-game-v1.112';
+const CACHE_NAME = 'it-game-v1.115';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -56,6 +86,7 @@ const PRECACHE = [
   './js/hell.js',
   './js/mg-trends.js',
   './js/camera-zoom.js',
+  './js/cloud-vfx.js',
   './js/widescreen.js',
   './js/weather-noel.js',
   // --- icon PWA ---
@@ -146,6 +177,18 @@ const PRECACHE = [
   // --- V50: CÂY THÔNG NOEL + NGƯỜI TUYẾT cho chế độ Tuyết Giáng Sinh (lưới
   //     1 hàng x 2 cột, ô 256x280, chân dòng 272) — bake: node tools/bake-hell.cjs ---
   './assets/img/baked/xmas_props.png?v=1',
+  // --- V54: 4 BÔNG MÂY BỒNG BỀNH cho mây đa tầng + đạp mây (nguồn WebP VP8X
+  //     1376x768 lưới 2x2 nền trắng → ô 352x192 căn giữa, blur alpha 2px, sheet
+  //     ra 704x384) — bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/cloud_wisps.png?v=1',
+  // --- V55: 3 BỘ PROPS THỜI TIẾT (Nắng / Mưa / Matrix). Mỗi nguồn là WebP VP8X
+  //     1376x768 mang đuôi .png, lưới 1 hàng × 2 cột trên nền trắng thuần →
+  //     flood-fill 4 biên của TỪNG Ô + feather 2px, bbox HỢP NHẤT (giữ cả vịt con
+  //     cạnh giá ô và mảnh vỡ quanh khối lập phương), co nét về cao 260px, ô ra
+  //     272x280 neo đáy tại dòng 272 → sheet 544x280. Bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/weather_sunny_props.png?v=1',
+  './assets/img/baked/weather_rain_props.png?v=1',
+  './assets/img/baked/weather_matrix_props.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy
@@ -193,7 +236,12 @@ const PRECACHE = [
   './assets/sfx/hell_bgm.mp3',
   // --- V50: nhạc Giáng Sinh cho chế độ ❄️ Tuyết Noel (js/weather-noel.js fetch
   //     + decode một lần, loop, duck ~25% khi mở hộp, tắt hẳn ở Khu 5/6) ---
-  './assets/sfx/xmas_bgm.mp3'
+  './assets/sfx/xmas_bgm.mp3',
+  // --- V56: nhạc riêng cho 🌧️ Mưa Rào và 💻 Mưa Code Matrix (js/weather-noel.js
+  //     fetch + decode một lần/lượt, loop, duck ~25% khi mở hộp, nhường Khu 5/6,
+  //     và KHÔNG bao giờ phát đồng thời với bgm.mp3 hay xmas_bgm) ---
+  './assets/sfx/rain_bgm.mp3',
+  './assets/sfx/matrix_bgm.mp3'
 ];
 
 /* ---------- install: nạp trước toàn bộ, không để 1 file lỗi chặn cả app ---------- */

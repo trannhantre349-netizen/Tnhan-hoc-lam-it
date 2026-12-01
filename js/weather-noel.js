@@ -25,6 +25,20 @@
 
    Âm thanh theo khuôn hell.js:1538-1641 (fetch+decode đúng một lần, loop,
    fade bằng setTargetAtTime, tôn trọng nút 🔊 qua sfxMuted()).
+
+   V55 NÂNG CẤP NẮNG / MƯA / MATRIX NGANG TUYẾT: mỗi chế độ có ĐỒ RIÊNG bake từ
+   assets/img/weather_*_props.png (IMG.wSunnyProps / wRainProps / wMatrixProps),
+   hiệu ứng TÍCH TỤ bề mặt (rainCover · matrixCover song song với cover tuyết),
+   hiệu ứng theo BƯỚC CHÂN (bắn nước · dấu pixel glitch + bóng số) và ÂM MÔI
+   TRƯỜNG TỔNG HỢP riêng bằng Web Audio (mưa hiss, sấm, chim hót, gió lùa, hum
+   phòng máy, bíp dữ liệu). Toàn bộ đi qua node âm của CHÍNH nó nên bgm.mp3 và
+   nhạc Noel V50 không bị chạm một dòng nào; tuyết V50 + mây V54 giữ nguyên.
+
+   V56 NHẠC NỀN RIÊNG THEO CHẾ ĐỘ: bảng WX_BGM (§5) gắn xmas_bgm/rain_bgm/
+   matrix_bgm với snow/rain/matrix, Nắng KHÔNG có bài nên bgm.mp3 của thành phố
+   tự quay lại. wxBgmStart luôn dừng hai bài còn lại trước khi bật và §5b ép
+   SFX.gain về 0 chừng nào còn nhạc thời tiết → tại một thời điểm đúng MỘT bản
+   nhạc; duck ~25% khi mở hộp, im khi tắt loa, nhường Khu 5/Khu 6 như V51.
    ============================================================ */
 
 /* ---------- 1. TRẠNG THÁI ---------- */
@@ -37,11 +51,19 @@ const WX_META = {
 };
 /* cover = LƯỢNG TUYẾT ĐÓNG (0.15 lúc vừa rơi -> 1.0 sau ~15s, tan về 0
    sau ~8 giây khi chuyển sang Nắng/Mưa). Đây là con số duy nhất điều khiển
-   độ dày mọi dải tuyết, nên mái/xe/đèn/dấu chân lớn lên đồng bộ. */
+   độ dày mọi dải tuyết, nên mái/xe/đèn/dấu chân lớn lên đồng bộ.
+   V55: rainCover = mặt đường TRƠN/NƯỚC ĐỌNG (vũng loang dần 0 → 1 sau ~12s,
+   khô sau ~9s), matrixCover = MẠCH PCB SÁNG DẦN tương tự. Cả ba chạy song
+   song nên chuyển chế độ giữa chừng là nước/tuyệt/mạch rút về 0 mượt. */
 const WX = {
   cover: 0, t: 0, last: 0, scene: '',
   flakes: [], drops: [], splashes: [], cols: [], prints: [], breath: [],
-  walkX: 0, walkY: 0, breathT: 0, litT: 0
+  walkX: 0, walkY: 0, breathT: 0, litT: 0,
+  rainCover: 0, matrixCover: 0,
+  rfar: [], motes: [], kick: [], gprint: [], ghost: [], hits: [], pulses: [],
+  pudW: null, roofW: null, roofS: null, trace: null,
+  bolt: null, flash: 0, nextBolt: 9, scan: -1, scanT: 7,
+  sparkT: 0, birdT: 4, gustT: 8, blipT: 3, walkGX: 0, walkGY: 0
 };
 
 /* Nóc 8 toà Khu 1 — [x0, x1, y] đo từ bg_city.png (xem header). */
@@ -80,6 +102,124 @@ const WX_LIGHTS = [[.50, .10], [.38, .26], [.62, .30], [.30, .48], [.70, .52],
                    [.44, .62], [.62, .70], [.24, .82], [.76, .84], [.50, .92]];
 const WX_LCOL = ['#ffd166', '#ff6b6b', '#7ee787', '#6ec6ff', '#f5a3ff'];
 
+/* ---------- 1b. V55: ĐỒ + ẢNH BAKE SẴN CHO NẮNG / MƯA / MATRIX ---------- */
+/* Sheet baked từ tools/bake-hell.cjs (bakeCells fitH=260): 1 hàng × 2 cột, ô
+   272x280, mực cao ĐÚNG 260 và ĐÁY mực tại dòng 272 → FOOT = 272/280 = .9714
+   nên wxWProps dùng lại y hệt phép hạ đáy của cây thông Noel.
+   Mỗi entry = [x chân, y chân, cột sheet, cao px hiển thị]. Toạ độ đã so với
+   từng ô va chạm: Khu 1 để trống hoàn toàn hành lang cổng Thiên Đàng
+   (HV_BEAM 348,470 — nét vàng cao 168px, chiếm x293..403/y302..470), Đài Phun
+   Nước (x408..552, y258..354), 8 box blds và vạch qua đường (x410..520); cả ba
+   chế độ đứng trong TÚI QUẢNG TRƯỜNG x553..688 / y250..400 (DC bắt đầu x688)
+   nên không đồ nào che mái nhà hay bảng hiệu. Phố Ngoài chọn khe vỉa hè giữa
+   hai căn đã nhìn bằng khung hình thật — 600 (giữa Tạp Hoá 470 và VP Cô Mai
+   790), 1290 (giữa Kho 1150 và Công Trình 1470), 1560 (thềm trống trước Công
+   Trình); các mốc khác đều trúng quầy bán hàng, xe lửa địa ngục 2150 hoặc đám
+   NPC Quán Net, nên đồ vẽ sau cùng sẽ che mất họ. */
+const WX_WPROP = {
+  CW: 272, CH: 280, FOOT: 272 / 280, INK: 260,
+  sun: {
+    WORLD: [[598, 338, 0, 86], [640, 366, 1, 92]],
+    STREET: [[600, 330, 0, 95], [650, 344, 1, 105]]
+  },
+  rain: {
+    WORLD: [[600, 366, 0, 82], [640, 394, 1, 88]],
+    STREET: [[1290, 330, 0, 82], [1338, 344, 1, 88]]
+  },
+  matrix: {
+    WORLD: [[600, 366, 0, 92], [640, 396, 1, 84]],
+    STREET: [[1560, 330, 0, 100], [1608, 344, 1, 90]]
+  }
+};
+const WX_IMG = { sun: 'wSunnyProps', rain: 'wRainProps', matrix: 'wMatrixProps' };
+
+/* MỌI gradient phải bake một lần rồi drawImage (đạo luật hiệu năng V54): iPhone
+   13 không chịu nổi createRadialGradient mỗi frame ×40 hạt. WXC giữ canvas theo
+   khoá, tái dựng khi màn hình rộng hơn ảnh đã bake. */
+const WXC = {};
+function wxBake(key, w, h, paint) {
+  let c = WXC[key];
+  if (c && c.width >= w && c.height >= h) return c;
+  c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  paint(c.getContext('2d'), c.width, c.height);
+  WXC[key] = c;
+  return c;
+}
+/* TIA NẮNG: dải đứng hẹp, loang 2 bên mép, sáng nhất gần đỉnh rồi tan dần */
+function wxRayImg() {
+  return wxBake('ray', 128, 640, (g, W, H) => {
+    const lg = g.createLinearGradient(0, 0, 0, H);
+    lg.addColorStop(0, 'rgba(255,226,150,0.30)');
+    lg.addColorStop(.35, 'rgba(255,206,120,0.17)');
+    lg.addColorStop(1, 'rgba(255,190,110,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    const side = g.createLinearGradient(0, 0, W, 0);
+    side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(.5, 'rgba(0,0,0,0)');
+    side.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = side; g.fillRect(0, 0, W, H);
+  });
+}
+/* Quầng sáng mềm theo màu — dùng cho bụi nắng, đèn hiệu, hologram, khối lượng tử */
+function wxGlowImg(rgb) {
+  return wxBake('glow' + rgb, 128, 128, (g, W, H) => {
+    const r = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
+    r.addColorStop(0, 'rgba(' + rgb + ',0.95)');
+    r.addColorStop(.45, 'rgba(' + rgb + ',0.34)');
+    r.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = r; g.fillRect(0, 0, W, H);
+  });
+}
+/* VŨNG NƯỚC: elip nền xanh trời phản chiếu + gờ sáng + vệt bóng mưa */
+function wxPuddleImg() {
+  return wxBake('pud', 160, 80, (g, W, H) => {
+    const r = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
+    r.addColorStop(0, 'rgba(104,152,204,0.62)');
+    r.addColorStop(.55, 'rgba(66,104,158,0.52)');
+    r.addColorStop(.86, 'rgba(58,92,140,0.34)');
+    r.addColorStop(1, 'rgba(40,66,110,0)');
+    g.fillStyle = r; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 1, H / 2 - 1, 0, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(214,238,255,0.5)'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 12, H / 2 - 8, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    /* Vệt sáng phải CẮT theo elip: fillRect trần để lại quầng chữ nhật trắng
+       nhìn như đám sương mù chứ không phải mặt nước. */
+    g.save(); g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 14, H / 2 - 10, 0, 0, 6.283); g.clip();
+    const sh = g.createLinearGradient(0, H * .18, 0, H * .5);
+    sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,0.34)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh; g.fillRect(W * .2, H * .18, W * .6, H * .32);
+    g.restore();
+  });
+}
+/* Ô VUÔNG neon (dấu chân digit matrix) + chấm packet */
+function wxPixelImg(rgb) {
+  return wxBake('px' + rgb, 48, 48, (g, W, H) => {
+    const r = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
+    r.addColorStop(0, 'rgba(' + rgb + ',0.85)');
+    r.addColorStop(.5, 'rgba(' + rgb + ',0.28)');
+    r.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = r; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(' + rgb + ',0.95)'; g.fillRect(W / 2 - 5, H / 2 - 5, 10, 10);
+  });
+}
+/* TẦNG GLYPH XA của matrix: tấm 512x512 chữ mờ, cuộn dọc bằng drawImage */
+function wxMatFarImg() {
+  return wxBake('mfar', 512, 512, (g, W, H) => {
+    const rnd = wxRnd(70707);
+    g.font = '11px Consolas,Menlo,monospace'; g.textAlign = 'center';
+    for (let c = 0; c < 22; c++) {
+      const x = (c + .5) * (W / 22), y0 = rnd() * H, n = 5 + ((rnd() * 9) | 0);
+      for (let j = 0; j < n; j++) {
+        const y = (y0 + j * 15) % H;
+        g.fillStyle = 'rgba(34,197,94,' + (0.3 - j * 0.028).toFixed(3) + ')';
+        g.fillText(WX_GLYPH[((c * 5 + j * 3) % WX_GLYPH.length)], x, y);
+      }
+    }
+    g.textAlign = 'left';
+  });
+}
+
 /* PRNG cố định: các cụm tuyết phải nằm yên giữa hai frame (ngẫu nhiên mỗi
    frame là cảnh nhảy loạn). */
 function wxRnd(seed) {
@@ -108,8 +248,29 @@ function wxSeed() {
     WX.drops.push({ x: rnd(), y: rnd(), sp: 8 + rnd() * 6, len: 9 + rnd() * 13, a: .28 + rnd() * .3 });
   WX.cols = [];
   for (let i = 0; i < 46; i++)
-    WX.cols.push({ x: i, y: rnd() * -40, sp: 3.2 + rnd() * 5.2, n: 7 + ((rnd() * 6) | 0), s: (rnd() * 94) | 0 });
+    /* z = tầng: 0 xa (chữ nhỏ, chậm, nhạt) · 1 gần (to, nhanh, sáng) */
+    WX.cols.push({ x: i, y: rnd() * -40, sp: 3.2 + rnd() * 5.2, n: 7 + ((rnd() * 6) | 0),
+                   s: (rnd() * 94) | 0, z: i % 2, tok: (rnd() * 5) | 0 });
   WX.splashes = []; WX.prints = []; WX.breath = [];
+  /* V55 — lớp xa của mưa (mỏng, chậm, nhạt: chiều sâu trời) */
+  WX.rfar = [];
+  for (let i = 0; i < 70; i++)
+    WX.rfar.push({ x: rnd(), y: rnd(), sp: 3.4 + rnd() * 2.2, len: 5 + rnd() * 6, a: .12 + rnd() * .13 });
+  /* V55 — 35..45 hạt bụi nắng/phấn hoa trôi */
+  WX.motes = [];
+  const nMote = 35 + ((rnd() * 11) | 0);
+  for (let i = 0; i < nMote; i++)
+    WX.motes.push({ x: rnd(), y: rnd(), r: 1.1 + rnd() * 2.3, sp: .010 + rnd() * .026,
+                    a: .22 + rnd() * .40, ph: rnd() * 6.283, sw: .5 + rnd() * 1.5, warm: rnd() });
+  /* V55 — vệt bắn gót chân (mưa) + dấu chân digit & bóng số (matrix) */
+  WX.kick = []; WX.gprint = []; WX.ghost = []; WX.hits = [];
+  /* 18 xung gói tin chạy trên mạch PCB: ti = số thứ tự tuyến, ph = lệch pha */
+  WX.pulses = [];
+  for (let i = 0; i < 18; i++)
+    WX.pulses.push({ ti: i, ph: rnd(), d: rnd(), sp: .06 + rnd() * .2 });
+  WX.pudW = null; WX.roofW = null; WX.roofS = null; WX.trace = null;
+  /* rainCover/matrixCover KHÔNG reset ở đây: đổi cỡ màn hình giữa trận mưa mà
+     làm khô hết vũng thì thấy nước biến mất gian giữa 1 giây. */
 }
 wxSeed();
 
@@ -119,6 +280,11 @@ function wxStep(dt) {
   const m = S.weather;
   if (m === 'snow') WX.cover = Math.min(1, Math.max(.15, WX.cover) + dt * (.85 / 15));
   else WX.cover = Math.max(0, WX.cover - dt * (1 / 8));
+  /* V55: nước đọng / mạch sáng tích tụ ~12 giây, khô ~9 giây */
+  WX.rainCover = m === 'rain' ? Math.min(1, Math.max(.08, WX.rainCover) + dt * (1 / 12))
+                              : Math.max(0, WX.rainCover - dt * (1 / 9));
+  WX.matrixCover = m === 'matrix' ? Math.min(1, Math.max(.08, WX.matrixCover) + dt * (1 / 12))
+                                  : Math.max(0, WX.matrixCover - dt * (1 / 9));
 
   const VW = (typeof vsLogicalW === 'function' ? vsLogicalW() : 960);
   if (m === 'snow') {
@@ -155,25 +321,98 @@ function wxStep(dt) {
       if (d.y > 1) { d.y = -.06; d.x = Math.random(); }
       if (d.x < 0) d.x += 1;
     });
+    /* tầng xa: rơi chậm hơn nhiều và gần như thẳng đứng → trời sâu thêm một lớp */
+    WX.rfar.forEach(d => {
+      d.y += d.sp * dt; d.x -= d.sp * dt * .018 / VW;
+      if (d.y > 1) { d.y = -.05; d.x = Math.random(); }
+      if (d.x < 0) d.x += 1;
+    });
     WX.splashes.forEach(s => { s.age += dt; });
     WX.splashes = WX.splashes.filter(s => s.age < .55);
     if (Math.random() < dt * 14)
       WX.splashes.push({ x: Math.random(), y: .52 + Math.random() * .44, age: 0 });
+    wxHitStep(dt);                       // vòng bắn ĐÚNG target: mái · đầu đèn · mặt đường
+    WX.nextBolt -= dt;                   // sấm chớp 12–18 giây một lần
+    if (WX.nextBolt <= 0) { WX.nextBolt = 12 + Math.random() * 6; wxMakeBolt(VW); }
+    if (WX.bolt) { WX.bolt.t += dt; if (WX.bolt.t > WX.bolt.life) WX.bolt = null; }
+    WX.flash = Math.max(0, WX.flash - dt * 2.2);
+    if (WX.rainCover > .3 && S.p.moving) {   // chạy qua vũng là bắn gót
+      const fx = S.p.x + 10 + (S.scene === 'STREET' ? (window._camX || 0) : 0), fy = S.p.y + 30;
+      if (Math.hypot(fx - WX.walkGX, fy - WX.walkGY) > 11) {
+        WX.walkGX = fx; WX.walkGY = fy;
+        WX.kick.push({ x: fx, y: fy, age: 0, d: S.p.dir || 1 });
+        if (WX.kick.length > 26) WX.kick.shift();
+      }
+    }
   } else if (WX.splashes.length) WX.splashes.length = 0;
+  if (WX.kick.length) {
+    WX.kick.forEach(k => { k.age += dt; k.x += k.d * 6 * dt; });
+    WX.kick = WX.kick.filter(k => k.age < .5);
+  }
+  if (WX.hits.length) {
+    WX.hits.forEach(h => { h.age += dt; });
+    WX.hits = WX.hits.filter(h => h.age < h.life);
+  }
   if (m === 'matrix') {
     WX.cols.forEach(c => {
-      c.y += c.sp * dt * 26;
+      /* hai tầng tốc độ: cột xa chạy ~40% tốc độ cột gần */
+      c.y += c.sp * dt * 26 * (c.z ? 1 : .4);
       if (c.y - c.n > 600 / 16) { c.y = Math.random() * -20; c.sp = 3.2 + Math.random() * 5.2; c.n = 7 + ((Math.random() * 6) | 0); }
     });
+    if (S.p.moving) {
+      const fx = S.p.x + 10 + (S.scene === 'STREET' ? (window._camX || 0) : 0), fy = S.p.y + 30;
+      if (Math.hypot(fx - WX.walkGX, fy - WX.walkGY) > 11) {
+        WX.walkGX = fx; WX.walkGY = fy;
+        WX.gprint.push({ x: fx, y: fy, age: 0 });                 // ô pixel neon thay dấu chân
+        if (WX.gprint.length > 46) WX.gprint.shift();
+        WX.ghost.push({ x: fx, y: fy - 20, age: 0, d: S.p.dir || 1 });  // bóng số lệch khung
+        if (WX.ghost.length > 8) WX.ghost.shift();
+      }
+    }
+    WX.pulses.forEach(p => { p.d += p.sp * dt; if (p.d > 1) p.d -= 1; });
+    WX.scanT -= dt;
+    if (WX.scanT <= 0) { WX.scanT = 6 + Math.random() * 7; WX.scan = 0; }
+    if (WX.scan >= 0) { WX.scan += dt * 430; if (WX.scan > 660) WX.scan = -1; }
+  } else if (WX.gprint.length || WX.ghost.length) {
+    WX.gprint.length = 0; WX.ghost.length = 0; WX.scan = -1;
   }
+  if (m === 'sun') {
+    /* bụi nắng trôi chếch theo gió nhẹ — đảo chiều chậm bằng sin để không thành mưa */
+    const wind = .12 + Math.sin(WX.t * .19) * .1;
+    WX.motes.forEach(o => {
+      o.y -= o.sp * dt;
+      o.x += (wind * o.sw + Math.sin(WX.t * .9 + o.ph) * .35 * o.sw) * dt * .16;
+      if (o.y < -.05) { o.y = 1.05; o.x = Math.random(); }
+      if (o.x > 1.05) o.x -= 1.1; else if (o.x < -.05) o.x += 1.1;
+    });
+    WX.birdT -= dt;
+    if (WX.birdT <= 0) { WX.birdT = 7 + Math.random() * 11; wxChirp(); }
+    WX.gustT -= dt;
+    if (WX.gustT <= 0) { WX.gustT = 9 + Math.random() * 10; wxGust(); }
+  }
+  if (m !== 'rain' && (WX.bolt || WX.flash)) { WX.bolt = null; WX.flash = 0; }
+  wxAmbience(dt);
   WX.breath.forEach(b => { b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += 7 * dt; b.vy *= .96; });
   WX.breath = WX.breath.filter(b => b.age < 1.3);
   WX.prints.forEach(p => { p.age += dt; });
   WX.prints = WX.prints.filter(p => p.age < 3);
+  WX.gprint.forEach(p => { p.age += dt; });
+  WX.gprint = WX.gprint.filter(p => p.age < 1.8);
+  WX.ghost.forEach(p => { p.age += dt; });
+  WX.ghost = WX.ghost.filter(p => p.age < .5);
 }
 
 /* ---------- 4. VẼ ---------- */
 const WX_ICE = 'rgba(176,214,244,';
+/* V54: ụ tuyết MỀM — mượn sprite gradient của js/cloud-vfx.js (lõi trắng → viền băng
+   loang dần) thay cho ellipse trắng đặc. cvPileImg neo ĐÁY tại y nên chiều cao ảnh =
+   2*ry; vì vậy ry truyền vào bằng một nửa bán kính trục đứng cũ. Không có cloud-vfx
+   (file lỗi/thiếu) thì vẽ y hệt V50. */
+function wxPile(x, y, rx, ryHalf, a) {
+  if (typeof CVsoftPile === 'function' && CVsoftPile(x, y, rx, ryHalf, a)) return;
+  ctx.fillStyle = 'rgba(252,254,255,' + a + ')';
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ryHalf * 2, 0, Math.PI, 0); ctx.fill();
+}
 /* Dải tuyết trên một đường nóc: viền xanh băng + thân trắng + 3 giọt lơ lửng */
 function wxCap(x0, x1, y, th) {
   const sc = 4 + th;
@@ -203,20 +442,17 @@ function wxSnowWorld(VW) {
     const x = rnd() * VW, y = 196 + rnd() * 396;
     if (wxInAnyBox(x, y, boxes, 6)) continue;
     const rx = 22 + rnd() * 34, ry = 7 + rnd() * 9;
-    ctx.fillStyle = 'rgba(246,252,255,' + (.07 + .17 * c) + ')';
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.283); ctx.fill();
+    wxPile(x, y + ry, rx, ry * .5, .07 + .17 * c);
   }
   /* 2. ụ tuyết chân tường + chân cây */
   if (typeof blds !== 'undefined') blds.forEach(b => {
     for (let x = b.x + 8; x < b.x + b.w; x += 34) {
       const r = 9 + (x % 3) * 3;
-      ctx.fillStyle = 'rgba(252,254,255,' + (.2 + .5 * c) + ')';
-      ctx.beginPath(); ctx.ellipse(x, b.y + b.h, r, 4 + 3 * c, 0, Math.PI, 0); ctx.fill();
+      wxPile(x, b.y + b.h, r * 1.1, (4 + 3 * c) * .5, .2 + .5 * c);
     }
   });
   if (typeof WORLD_PROPS !== 'undefined') WORLD_PROPS.forEach(p => {
-    ctx.fillStyle = 'rgba(252,254,255,' + (.18 + .45 * c) + ')';
-    ctx.beginPath(); ctx.ellipse(p[0] + p[2] / 2, p[1] + p[3], p[2] * .48, 5 + 4 * c, 0, Math.PI, 0); ctx.fill();
+    wxPile(p[0] + p[2] / 2, p[1] + p[3], p[2] * .5, (5 + 4 * c) * .5, .18 + .45 * c);
   });
   /* 3. mái 8 toà + thành đài phun */
   const th = 2 + 8 * c;
@@ -253,9 +489,8 @@ function wxSnowStreet(camX, VW) {
   }
   /* ụ tuyết dọc hai mép vỉa hè */
   for (let gx = Math.floor(W0 / 46) * 46; gx < W1; gx += 46) {
-    ctx.fillStyle = 'rgba(252,254,255,' + (.2 + .5 * c) + ')';
-    ctx.beginPath(); ctx.ellipse(gx, 347, 15, 4 + 3 * c, 0, Math.PI, 0); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(gx + 23, 453, 15, 4 + 3 * c, 0, Math.PI, 0); ctx.fill();
+    wxPile(gx, 347, 17, (4 + 3 * c) * .5, .2 + .5 * c);
+    wxPile(gx + 23, 453, 17, (4 + 3 * c) * .5, .2 + .5 * c);
   }
   /* mái dốc 9 căn — profile đo từ alpha sheet (đỉnh ink đầu tiên mỗi cột) */
   if (typeof ST_HOUSE_X !== 'undefined' && typeof sheetW === 'function') {
@@ -345,13 +580,424 @@ function wxPropsAt(W0, W1) {
     }
   });
 }
-function wxRain(VW) {
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.25;
-  ctx.strokeStyle = 'rgba(206,230,255,.55)';
+/* ---------- 4b. V55: HÌNH HỌC NỀN (mái bắn mưa · vũng · mạch PCB) ---------- */
+/* Điểm bắn trên mái 8 toà Khu 1 — lấy từ WX_ROOF (đo từ bg_city.png). */
+function wxRoofWorld() {
+  if (WX.roofW) return WX.roofW;
+  const out = [];
+  WX_ROOF.forEach(r => {
+    const n = Math.max(2, Math.round((r[1] - r[0]) / 30));
+    for (let i = 0; i < n; i++) out.push([r[0] + (i + .5) * (r[1] - r[0]) / n, r[2] + 1]);
+  });
+  WX.roofW = out; return out;
+}
+/* Mái dốc 9 căn Phố Ngoài — cùng phép nội suy profile WX_ST mà wxSnowStreet dùng,
+   nhưng kết quả TỆP TRỌNG world-x nên chỉ dựng một lần (sheetW không đổi). */
+function wxRoofStreet() {
+  if (WX.roofS) return WX.roofS;
+  if (typeof ST_HOUSE_X === 'undefined' || typeof sheetW !== 'function') return [];
+  const out = [];
+  WX_ST_KEYS.forEach((k, i) => {
+    const dh = 172, dw = sheetW(k, dh), p = WX_ST[k];
+    const dx = ST_HOUSE_X[i] - dw / 2, dy = 270 - dh;
+    for (let j = 0; j < p.length; j++) out.push([dx + dw * (j + .5) / p.length, dy + dh * p[j] + 1]);
+  });
+  WX.roofS = out; return out;
+}
+function wxHitStep(dt) {
+  if (Math.random() > dt * 12) return;
+  const camX = window._camX || 0, VW = (typeof vsLogicalW === 'function' ? vsLogicalW() : 960);
+  let pts = null, worldSpace = false;
+  if (S.scene === 'WORLD') { pts = wxRoofWorld(); }
+  else if (S.scene === 'STREET') { pts = wxRoofStreet(); worldSpace = true; }
+  const r = Math.random();
+  let x, y;
+  if (pts && pts.length && r < .55) {          // mái nhà
+    const p = pts[(Math.random() * pts.length) | 0];
+    x = p[0] + (Math.random() - .5) * 12; y = p[1];
+  } else if (r < .78) {                         // mặt đất / mái hiên thấp
+    x = Math.random() * VW; y = 330 + Math.random() * 260;
+  } else {                                      // mặt đường, nhịp 60px cố định
+    x = Math.floor(Math.random() * 16) * 60 + Math.random() * 40; y = 470 - Math.random() * 120;
+  }
+  if (worldSpace && (x < camX - 40 || x > camX + VW + 40)) return;   // ngoài khung nhìn: bỏ
+  WX.hits.push({ x: x, y: y, age: 0, life: .45 + Math.random() * .2, rx: 4 + Math.random() * 7 });
+  if (WX.hits.length > 40) WX.hits.shift();
+}
+function wxHitsDraw() {
+  if (!WX.hits.length) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.15;
+  WX.hits.forEach(h => {
+    const k = h.age / h.life, r = h.rx * (.35 + k * 1.5);
+    ctx.strokeStyle = 'rgba(214,238,255,' + ((1 - k) * .5).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * .33, 0, 0, 6.283); ctx.stroke();
+    if (k < .45) {   // hai giọt bật lên rồi rơi
+      ctx.fillStyle = 'rgba(226,244,255,' + ((1 - k * 2) * .55).toFixed(3) + ')';
+      const up = (1 - k * 2) * 7;
+      ctx.fillRect(h.x - r * .6, h.y - up - 1.6, 1.6, 2.6);
+      ctx.fillRect(h.x + r * .5, h.y - up * .7 - 1.6, 1.6, 2.6);
+    }
+  });
+  ctx.restore();
+}
+/* Vũng nước Khu 1 — dựng một lần, loại ô rơi vào khối nhà/đài phun/collider. */
+function wxPudWorld() {
+  if (WX.pudW) return WX.pudW;
+  const boxes = [];
+  if (typeof blds !== 'undefined') blds.forEach(b => boxes.push([b.x, b.y, b.w, b.h]));
+  if (typeof WORLD_PROPS !== 'undefined') WORLD_PROPS.forEach(b => boxes.push(b));
+  if (typeof FOUNTAIN !== 'undefined')
+    boxes.push([FOUNTAIN.x - FOUNTAIN.rx, FOUNTAIN.y - FOUNTAIN.ry, FOUNTAIN.rx * 2, FOUNTAIN.ry * 2]);
+  const rnd = wxRnd(5150), out = [];
+  for (let i = 0; i < 160 && out.length < 15; i++) {
+    const x = 40 + rnd() * 880, y = 296 + rnd() * 250;
+    if (wxInAnyBox(x, y, boxes, 14)) continue;
+    out.push({ x: x, y: y, rx: 20 + rnd() * 30, ph: rnd() * 6.283 });
+  }
+  WX.pudW = out; return out;
+}
+function wxPudDraw(p, rc) {
+  const im = wxPuddleImg();
+  if (!im || rc <= .02) return;
+  const wob = 1 + Math.sin(WX.t * 1.7 + (p.ph || 0)) * .04;
+  const rx = p.rx * (.35 + .65 * rc), ry = rx * (p.f || .5) * wob;
+  ctx.globalAlpha = Math.min(.92, .25 + .68 * rc);
+  ctx.drawImage(im, p.x - rx, p.y - ry, rx * 2, ry * 2);
+  ctx.globalAlpha = 1;
+}
+/* Vũng Phố Ngoài: lưới world-x 170px — mỗi ô một vũng, mốc nguyên nên cuộn
+   camera không làm vũng trượt/sinh mất (cùng khuôn wxSnowStreet dùng ô 60px).
+   Ba giải chọn theo nơi KHÔNG có sprite cao: vỉa hè (chân NPC), sát mép đường
+   dưới gầm xe (LANE_NEAR 425) và đáy bãi cỏ sau hàng cây. Lớp phủ thời tiết vẽ
+   SAU cùng, nên vũng đặt giữa lòng đường hay giữa bụi cây sẽ che xe/cây. */
+function wxPudStreet(W0, W1, rc) {
+  for (let gx = Math.floor(W0 / 170) * 170; gx < W1; gx += 170) {
+    const hh = ((gx / 170) | 0) % 7, hn = (hh < 0 ? hh + 7 : hh);
+    wxPudDraw({ x: gx + hn * 13 + 6, y: 300 + (hn % 3) * 16, rx: 22 + (hn % 4) * 7, ph: hn, f: .42 }, rc);
+    wxPudDraw({ x: gx + 62 - hn * 6, y: 440 + (hn % 2) * 5, rx: 30 + (hn % 3) * 10, ph: hn + 2, f: .3 }, rc);
+    wxPudDraw({ x: gx + 104, y: 566 + (hn % 2) * 14, rx: 24 + (hn % 3) * 8, ph: hn + 4, f: .34 }, rc);
+  }
+}
+/* Mạch PCB in trên mặt đất Khu 1: viền chân 8 toà + 3 tuyến quảng trường gấp
+   khúc 90° (chỉ khúc vuông góc, đúng chất layout bo mạch). */
+function wxTraces() {
+  if (WX.trace) return WX.trace;
+  const raw = [];
+  if (typeof blds !== 'undefined') blds.forEach(b => {
+    const y = b.y + b.h;
+    raw.push([[b.x - 12, y], [b.x + 16, y], [b.x + 30, y + 13], [b.x + b.w - 30, y + 13], [b.x + b.w - 16, y], [b.x + b.w + 12, y]]);
+    raw.push([[b.x + b.w * .5, y + 13], [b.x + b.w * .5, y + 40]]);
+  });
+  raw.push([[44, 448], [236, 448], [258, 468], [520, 468], [544, 448], [920, 448]]);
+  raw.push([[62, 522], [300, 522], [326, 542], [700, 542], [726, 522], [902, 522]]);
+  raw.push([[286, 300], [286, 358], [306, 378], [306, 430]]);
+  WX.trace = raw.map(pts => {
+    const seg = []; let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      seg.push(L); total += L;
+    }
+    return { pts: pts, seg: seg, total: total };
+  });
+  return WX.trace;
+}
+function wxTraceAt(tr, d) {
+  let want = d * tr.total;
+  for (let i = 0; i < tr.seg.length; i++) {
+    if (want <= tr.seg[i]) {
+      const k = tr.seg[i] ? want / tr.seg[i] : 0, a = tr.pts[i], b = tr.pts[i + 1];
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    }
+    want -= tr.seg[i];
+  }
+  const l = tr.pts[tr.pts.length - 1];
+  return [l[0], l[1]];
+}
+function wxTracesDraw(list, W0, W1, mc) {
+  if (mc <= .02) return;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(34,197,94,' + (.10 + .26 * mc) + ')'; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  list.forEach(tr => {
+    if (tr.pts[tr.pts.length - 1][0] < W0 || tr.pts[0][0] > W1) return;
+    ctx.moveTo(tr.pts[0][0], tr.pts[0][1]);
+    for (let i = 1; i < tr.pts.length; i++) ctx.lineTo(tr.pts[i][0], tr.pts[i][1]);
+  });
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(187,247,208,' + (.05 + .13 * mc) + ')'; ctx.lineWidth = .8; ctx.stroke();
+  /* pad hàn ở hai đầu tuyến */
+  ctx.fillStyle = 'rgba(187,247,208,' + (.18 + .42 * mc) + ')';
+  list.forEach(tr => {
+    [tr.pts[0], tr.pts[tr.pts.length - 1]].forEach(p => {
+      if (p[0] < W0 || p[0] > W1) return;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 2.1, 0, 6.283); ctx.fill();
+    });
+  });
+  ctx.restore();
+}
+/* Xung gói tin Khu 1: chạy dọc theo từng tuyến đã cache (độ dài đo một lần) */
+function wxPacketsWorld(W0, W1, mc) {
+  if (mc <= .03) return;
+  const im = wxPixelImg('120,255,180'), T = wxTraces();
+  if (!T.length) return;
+  WX.pulses.forEach(p => {
+    const tr = T[p.ti % T.length]; if (!tr) return;
+    const q = wxTraceAt(tr, (p.d + p.ph) % 1);
+    if (q[0] < W0 - 20 || q[0] > W1 + 20) return;
+    ctx.globalAlpha = .35 + .55 * mc;
+    ctx.drawImage(im, q[0] - 9, q[1] - 9, 18, 18);
+    ctx.globalAlpha = 1;
+  });
+}
+/* Xung gói tin Phố Ngoài: lưới ô 220px world-x chạy dọc mép vỉa hè (352) và
+   mép nhựa (447) — mỗi ô một gói, vị trí = (t*vận tốc + hash ô) mod 220 nên
+   cuộn camera không làm gói nhảy chỗ. */
+function wxPacketsStreet(W0, W1, mc) {
+  if (mc <= .03) return;
+  const im = wxPixelImg('120,255,180');
+  for (let gx = Math.floor(W0 / 220) * 220; gx < W1; gx += 220) {
+    const n = Math.abs(((gx / 220) | 0)) % 7;
+    for (let s = 0; s < 2; s++) {
+      const d = ((WX.t * (58 + n * 9) + s * 97 + n * 31) % 220);
+      const x = gx + d, y = s ? 447 : 352;
+      ctx.globalAlpha = .35 + .5 * mc;
+      ctx.drawImage(im, x - 9, y - 9, 18, 18);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+/* Dấu chân GLITCH của matrix: ô pixel neon + bóng số lệch khung sau lưng */
+function wxGlitchDraw(W0, W1, mc) {
+  if (mc <= .05) return;
+  const im = wxPixelImg('134,239,172');
+  WX.gprint.forEach(p => {
+    if (p.x < W0 || p.x > W1) return;
+    const a = Math.max(0, 1 - p.age / 1.8) * mc;
+    if (a <= .01) return;
+    ctx.globalAlpha = a * .8;
+    ctx.drawImage(im, p.x - 12, p.y - 12, 24, 24);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(187,247,208,' + (a * .85).toFixed(3) + ')';
+    ctx.fillRect(p.x - 5, p.y - 1.5, 3, 3);
+    ctx.fillRect(p.x + 2, p.y - 3, 3, 3);
+  });
+  WX.ghost.forEach(g => {
+    if (g.x < W0 - 40 || g.x > W1 + 40) return;
+    const a = Math.max(0, 1 - g.age / .5) * mc;
+    if (a <= .01) return;
+    const off = Math.sin(g.age * 30) * 4;
+    ctx.strokeStyle = 'rgba(74,222,128,' + (a * .55).toFixed(3) + ')';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(g.x - 9 + off, g.y - 16, 18, 32);
+    ctx.strokeRect(g.x - 9 - off * .6, g.y - 12, 18, 26);
+    ctx.fillStyle = 'rgba(187,247,208,' + (a * .8).toFixed(3) + ')';
+    ctx.font = 'bold 9px Consolas,Menlo,monospace';
+    ctx.fillText(WX_GLYPH[((g.age * 60) | 0) % WX_GLYPH.length], g.x - 2 + off, g.y + 3);
+  });
+}
+
+/* ---------- 4c. V55: ☀️ NẮNG ĐẸP ---------- */
+/* Toàn bộ là screen-space nên WORLD/STREET dùng chung được; tia sáng nghiêng từ
+   góc trên TRÁI theo spec, alpha tối đa .13 nên không chói. */
+function wxSunSky(VW) {
+  const im = wxRayImg();
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  cvSmoothSafe();
+  if (im) {
+    for (let i = 0; i < 5; i++) {
+      const ph = i * 1.31, sway = Math.sin(WX.t * .21 + ph) * .012;
+      const x = VW * (.02 + i * .19) + sway * VW, a = .055 + (i % 2) * .035 + Math.sin(WX.t * .33 + ph) * .012;
+      ctx.save();
+      ctx.translate(x, -30); ctx.rotate(.30 + i * .012);
+      ctx.globalAlpha = Math.max(.02, a);
+      ctx.drawImage(im, -60, 0, 120, 620);
+      ctx.restore();
+    }
+  }
+  const gl = wxGlowImg('255,226,150');
+  WX.motes.forEach(o => {
+    const x = o.x * VW, y = o.y * 600, tw = .55 + .45 * Math.sin(WX.t * 2.1 + o.ph);
+    const r = o.r * 4.6;
+    ctx.globalAlpha = Math.min(.5, o.a * tw * .5);
+    ctx.drawImage(gl, x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = o.warm > .5 ? 'rgba(255,246,214,' + (o.a * tw).toFixed(3) + ')'
+                                : 'rgba(255,224,168,' + (o.a * tw * .85).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x, y, o.r, 0, 6.283); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,214,140,0.045)'; ctx.fillRect(0, 0, VW, 600);
+}
+/* Lấp lánh mặt nước Đài Phun Nước + hắt sáng lên bờ */
+function wxSunFountain() {
+  if (typeof FOUNTAIN === 'undefined') return;
+  const F = FOUNTAIN, gl = wxGlowImg('255,248,214');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) {
+    const ph = (WX.t * .7 + i * .41) % 1;
+    if (ph > .55) continue;
+    const ang = Math.PI * (.15 + .7 * ((i * 0.618) % 1));
+    const x = F.x + Math.cos(ang) * F.rx * (.35 + .5 * Math.sin(i * 2.3 + WX.t * .6));
+    const y = F.y + Math.sin(ang) * F.ry * .5 + 4;
+    const k = Math.sin(ph / .55 * Math.PI), r = 3 + k * 9;
+    ctx.globalAlpha = .10 + .2 * k;
+    ctx.drawImage(gl, x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = .30 + .5 * k;
+    ctx.fillStyle = '#fffbe8';
+    ctx.beginPath(); ctx.arc(x, y, 1.5, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function cvSmoothSafe() {
+  if (typeof cvSmooth === 'function') { try { cvSmooth(); } catch (e) {} }
+}
+
+/* ---------- 4d. V55: ĐỒ THEO CHẾ ĐỘ (IMG.wSunnyProps / wRainProps / wMatrixProps) ---------- */
+function wxWProps(W0, W1) {
+  const m = S.weather, tbl = WX_WPROP[m];
+  if (!tbl) return;
+  const spots = tbl[S.scene];
+  if (!spots) return;
+  const img = (typeof IMG !== 'undefined') ? IMG[WX_IMG[m]] : null;
+  if (!img || !img.width) return;
+  const cw0 = img.width / 2, ch0 = img.height;
+  const T = WX.t;
+  spots.forEach(([gx, gy, cell, H]) => {
+    if (gx < W0 - 190 || gx > W1 + 190) return;
+    const k = H / WX_WPROP.INK, cw = WX_WPROP.CW * k, chh = WX_WPROP.CH * k;
+    let dx = gx - cw / 2, dy = gy - chh * WX_WPROP.FOOT;
+    if (m === 'matrix' && cell === 1) dy += Math.sin(T * 1.25) * 3;   // khối lượng tử nhấp nhô
+    /* vệt ướt/quầng sáng DƯỚI đồ (vẽ trước sprite để không che nét) */
+    if (m === 'rain') {
+      ctx.fillStyle = 'rgba(38,64,104,' + (.16 + .2 * WX.rainCover) + ')';
+      ctx.beginPath(); ctx.ellipse(gx, gy + 2, cw * .46, 6, 0, 0, 6.283); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(24,40,30,' + (m === 'matrix' ? .3 : .17) + ')';
+      ctx.beginPath(); ctx.ellipse(gx, gy + 2, cw * .38, 5, 0, 0, 6.283); ctx.fill();
+    }
+    if (m === 'sun' && cell === 1) {                       // trụ năng lượng hấp haul sáng
+      const gl = wxGlowImg('255,214,120'), r = 34 + Math.sin(T * 1.1) * 3;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = .30; ctx.drawImage(gl, gx - r, dy + chh * .06 - r, r * 2, r * 2);
+      ctx.globalAlpha = 1; ctx.restore();
+      ctx.fillStyle = 'rgba(255,206,120,' + (.10 + .05 * Math.sin(T * 1.1)) + ')';
+      ctx.beginPath(); ctx.ellipse(gx, gy + 2, cw * .5, 7, 0, 0, 6.283); ctx.fill();
+    }
+    if (m === 'matrix') {                                   // cột hologram: cột sáng + khối: quầng
+      const rgb = cell === 0 ? '110,231,183' : '74,222,128';
+      const gl = wxGlowImg(rgb);
+      if (cell === 0) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3;
+        ctx.drawImage(gl, gx - 40, dy - 26, 80, 80);
+        ctx.globalAlpha = 1; ctx.restore();
+        ctx.strokeStyle = 'rgba(187,247,208,' + (.16 + .12 * Math.sin(T * 2.2)) + ')';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < 3; i++) {
+          const yy = dy - 6 - i * 9, ww = 16 - i * 3;
+          ctx.beginPath(); ctx.ellipse(gx, yy, ww, ww * .3, 0, 0, 6.283); ctx.stroke();
+        }
+      } else {
+        const r = 26 + Math.sin(T * 1.6) * 4;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .26;
+        ctx.drawImage(gl, gx - r, dy + chh * .3 - r, r * 2, r * 2);
+        ctx.globalAlpha = 1; ctx.restore();
+      }
+    }
+    cvSmoothSafe();
+    ctx.drawImage(img, cell * cw0, 0, cw0, ch0, dx, dy, cw, chh);
+    /* ---- lớp SÁNG TRÊN nét ---- */
+    if (m === 'sun' && cell === 0) {          // hơi lạnh bốc lên từ xe kem
+      const gl = wxGlowImg('232,244,252');
+      for (let i = 0; i < 5; i++) {
+        const ph = ((T * .34 + i * .2) % 1);
+        const x = dx + cw * (.2 + .1 * i) + Math.sin(ph * 5 + i) * 5;
+        const y = dy + chh * .42 - ph * 40;
+        const r = 5 + ph * 13, a = (1 - ph) * .2;
+        if (a <= .01) continue;
+        ctx.globalAlpha = a; ctx.drawImage(gl, x - r, y - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (m === 'rain' && cell === 1) {         // đèn cảnh báo vàng nhấp nháy
+      const on = Math.sin(T * 5.4) > .1;
+      const gl = wxGlowImg(on ? '255,186,72' : '180,120,40');
+      const bx = gx + cw * .12, by = dy + chh * .18, r = on ? 20 : 11;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = on ? .5 : .16; ctx.drawImage(gl, bx - r, by - r, r * 2, r * 2);
+      ctx.globalAlpha = 1; ctx.restore();
+    }
+    if (m === 'rain' && cell === 0) {         // ô nhỏ giọt xuống vũng dưới chân
+      const gl = wxGlowImg('198,226,250');
+      for (let i = 0; i < 3; i++) {
+        const ph = ((T * .9 + i * .33) % 1);
+        const x = gx - cw * .2 + i * cw * .2, y = dy + chh * .5 + ph * (chh * .45);
+        ctx.globalAlpha = (1 - ph) * .5;
+        ctx.drawImage(gl, x - 3, y - 3, 6, 6);
+      }
+      ctx.globalAlpha = 1;
+    }
+  });
+}
+
+/* ---------- 4e. V55: 🌧️ MƯA RÀO — 2 tầng · vũng tích tụ · sấm chớp ---------- */
+/* Nối điểm thành sub-path — KHÔNG gọi beginPath bên trong: một tia sét gồm
+   thân + 4-5 nhánh phải nằm trong CÙNG một path rồi stroke hai lần (lệ + lõi).
+   Nếu mỗi nhánh tự beginPath thì path chỉ còn nhánh cuối, thân tia biến mất. */
+function wxBoltPath(b, pts) {
+  b.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) b.lineTo(pts[i][0], pts[i][1]);
+}
+function wxRain(VW, camX) {
+  const rc = WX.rainCover, sc = S.scene;
+  const W0 = sc === 'STREET' ? camX - 60 : -60, W1 = sc === 'STREET' ? camX + VW + 60 : VW + 60;
+  /* 1. trời âm u — sắc xanh xám lạnh, đủ tối để thấy chớp nhưng không che nền */
+  ctx.fillStyle = 'rgba(15,28,52,0.22)'; ctx.fillRect(0, 0, VW, 600);
+  /* 2. MẶT ĐẤT: vũng nước loang dần theo rainCover + vòng bắn + chân bắn nước */
+  ctx.save();
+  if (sc === 'STREET') ctx.translate(-camX, 0);
+  if (sc === 'WORLD') wxPudWorld().forEach(p => wxPudDraw(p, rc));
+  else if (sc === 'STREET') wxPudStreet(W0, W1, rc);
+  wxHitsDraw();
+  if (WX.kick.length) {
+    const gl = wxGlowImg('206,232,255');
+    WX.kick.forEach(k => {
+      const t = k.age / .5;
+      ctx.strokeStyle = 'rgba(222,242,255,' + ((1 - t) * .5).toFixed(3) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(k.x, k.y, 4 + t * 15, (4 + t * 15) * .32, 0, 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = (1 - t) * .6;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2.1 + k.d) * .8, r = t * 13;
+        ctx.drawImage(gl, k.x + Math.cos(a) * r - 2.5, k.y - 10 - Math.sin(a) * r * .9 - 2.5, 5, 5);
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
+  if (sc === 'WORLD' || sc === 'STREET') wxWProps(W0, W1);
+  ctx.restore();
+  /* 3. tầng mưa XA: vệt mảnh nhạt, chậm hơn và đứng hơn tầng gần — một path
+         duy nhất cho 70 vệt nên rẻ hơn nhiều so với gradient/hạt riêng lẻ. */
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = .9;
+  ctx.strokeStyle = 'rgba(190,218,246,' + (.2 + .18 * rc) + ')';
+  ctx.beginPath();
+  WX.rfar.forEach(d => {
+    const x = d.x * VW, y = d.y * 600;
+    ctx.moveTo(x, y); ctx.lineTo(x - d.len * .28, y + d.len);
+  });
+  ctx.stroke();
+  ctx.restore();
+  /* 4. tầng mưa GẦN: vệt thật, xiên theo gió, dày lên khi mưa lâu */
+  ctx.save(); ctx.lineCap = 'round';
+  const slant = 3.2 + Math.sin(WX.t * .23) * 1.8;
+  ctx.lineWidth = 1.25; ctx.strokeStyle = 'rgba(206,230,255,' + (.42 + .2 * rc) + ')';
   ctx.beginPath();
   WX.drops.forEach(d => {
     const x = d.x * VW, y = d.y * 600;
-    ctx.moveTo(x, y); ctx.lineTo(x - 3.4, y + d.len);
+    ctx.moveTo(x, y); ctx.lineTo(x - slant, y + d.len);
   });
   ctx.stroke();
   ctx.strokeStyle = 'rgba(186,230,253,.42)';
@@ -362,37 +1008,136 @@ function wxRain(VW) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(96,132,184,0.16)'; ctx.fillRect(0, 0, VW, 600);
   ctx.restore();
+  /* 5. TIA SÉT phân nhánh + chớp sáng */
+  const b = WX.bolt;
+  if (b) {
+    const k = Math.max(0, 1 - b.t / b.life);
+    const flick = b.t < .05 ? 1 : (Math.sin(b.t * 52) > -.25 ? 1 : .3);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(176,214,255,' + (.22 * k * flick).toFixed(3) + ')'; ctx.lineWidth = 7;
+    ctx.beginPath(); wxBoltPath(ctx, b.pts); b.br.forEach(s => wxBoltPath(ctx, s)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,251,255,' + (.8 * k * flick).toFixed(3) + ')'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); wxBoltPath(ctx, b.pts); b.br.forEach(s => wxBoltPath(ctx, s)); ctx.stroke();
+    const gl = wxGlowImg('210,234,255'), g = b.ground;
+    ctx.globalAlpha = .5 * k; ctx.drawImage(gl, g[0] - 60, g[1] - 34, 120, 68);
+    ctx.globalAlpha = 1; ctx.restore();
+  }
+  if (WX.flash > 0) {
+    ctx.fillStyle = 'rgba(198,226,255,' + (WX.flash * .36).toFixed(3) + ')';
+    ctx.fillRect(0, 0, VW, 600);
+  }
 }
 const WX_GLYPH = '01<>{}[]()/\|*+=#$%&ABCDEFabcdef0123456789';
-function wxMatrix(VW) {
-  ctx.fillStyle = 'rgba(2,10,5,0.5)'; ctx.fillRect(0, 0, VW, 600);
-  const step = 16, gap = VW / WX.cols.length;
-  ctx.font = 'bold 14px Consolas,Menlo,monospace'; ctx.textAlign = 'center';
+/* Token đặc trưng IT — xuất hiện thưa ở đầu cột, đúng chất "mưa log" hơn chuỗi
+   ký tự ngẫu nhiên thuần. */
+const WX_TOKEN = ['404', '0xFF', 'SYN', 'ACK', 'ROOT', 'DHCP', 'eth0', 'ping'];
+function wxTok(c, j) {
+  const h = (c.s * 31 + j * 7 + ((c.y * 2) | 0)) >>> 0;
+  if (j === 0 && c.tok === 0 && (h % 7) === 0) return WX_TOKEN[(h >>> 3) % WX_TOKEN.length];
+  return WX_GLYPH[h % WX_GLYPH.length];
+}
+function wxMatrix(VW, camX) {
+  const mc = WX.matrixCover, sc = S.scene;
+  const W0 = sc === 'STREET' ? camX - 60 : -60, W1 = sc === 'STREET' ? camX + VW + 60 : VW + 60;
+  /* 1. màn đêm IT — nhạt hơn bản V50 (0.5 → 0.24) để còn thấy nền phố */
+  ctx.fillStyle = 'rgba(2,16,10,0.24)'; ctx.fillRect(0, 0, VW, 600);
+  /* 2. TẦNG XA: tấm glyph bake sẵn cuộn dọc — 300+ chữ mà fillText mỗi frame
+         là hết ngân sách frame trên iPhone, drawImage thì không. */
+  const far = wxMatFarImg();
+  if (far) {
+    ctx.save(); ctx.globalAlpha = .3 + .35 * mc;
+    const oy = (WX.t * 22) % 512;
+    for (let y = -512 + oy; y < 600; y += 512)
+      for (let x = 0; x < VW; x += 512) ctx.drawImage(far, x, y);
+    ctx.restore();
+  }
+  /* 3. mạch PCB + gói tin + dấu chân glitch: mặt đất, theo toạ độ cảnh */
+  ctx.save();
+  if (sc === 'STREET') ctx.translate(-camX, 0);
+  if (sc === 'WORLD') {
+    wxTracesDraw(wxTraces(), W0, W1, mc); wxPacketsWorld(W0, W1, mc);
+  } else if (sc === 'STREET') {
+    const list = [];
+    for (let gx = Math.floor(W0 / 220) * 220; gx < W1; gx += 220) {
+      const n = ((gx / 220) | 0) % 5, nn = n < 0 ? n + 5 : n;
+      /* wxTracesDraw đọc tr.pts (Khu 1 cache thành {pts,seg,total}) — tuyến
+         Phố Ngoài dựng tức thì nên cũng phải bọc cùng khuôn, nếu không nó
+         ném ngay dòng đầu và cả lớp matrix STREET biến mất trong try/catch. */
+      list.push({ pts: [[gx, 352], [gx + 84, 352], [gx + 106, 336], [gx + 172, 336], [gx + 196, 352], [gx + 220, 352]] });
+      list.push({ pts: [[gx + 30, 447], [gx + 118, 447], [gx + 146, 447 - (nn % 2) * 34], [gx + 214, 447 - (nn % 2) * 34]] });
+      list.push({ pts: [[gx + 106, 336], [gx + 106, 306 - nn * 5]] });
+    }
+    wxTracesDraw(list, W0, W1, mc); wxPacketsStreet(W0, W1, mc);
+  }
+  wxGlitchDraw(W0, W1, mc);
+  if (sc === 'WORLD' || sc === 'STREET') wxWProps(W0, W1);
+  ctx.restore();
+  /* 4. TẦNG GẦN: 46 cột chữ thật — cột chẵn xa (nhỏ, chậm, nhạt), cột lẻ gần
+         (to, sáng, đầu glyph trắng-neon theo đúng yêu cầu #bbf7d0 → đuôi #22c55e) */
+  const gap = VW / WX.cols.length;
+  ctx.textAlign = 'center';
   for (let i = 0; i < WX.cols.length; i++) {
-    const c = WX.cols[i], x = gap * (i + .5);
+    const c = WX.cols[i], x = gap * (i + .5), near = !!c.z;
+    const step = near ? 17 : 13;
+    ctx.font = (near ? 'bold 14px ' : '11px ') + 'Consolas,Menlo,monospace';
     for (let j = 0; j < c.n; j++) {
       const y = (c.y - j) * step;
       if (y < -step || y > 620) continue;
-      const g = WX_GLYPH[(i * 7 + j * 3 + c.s + ((c.y * 2) | 0)) % WX_GLYPH.length];
-      ctx.fillStyle = j === 0 ? 'rgba(226,255,235,.95)' : 'rgba(34,197,94,' + Math.max(0, .75 - j * .1) + ')';
+      const g = wxTok(c, j);
+      ctx.fillStyle = j === 0
+        ? (near ? 'rgba(187,247,208,.95)' : 'rgba(134,239,172,.6)')
+        : 'rgba(34,197,94,' + Math.max(0, (near ? .72 : .4) - j * (near ? .1 : .07)) + ')';
       ctx.fillText(g, x, y);
     }
+  }
+  /* 5. quét màn hình (scanline) thỉnh thoảng chạy từ trên xuống */
+  if (WX.scan >= 0 && WX.scan < 620) {
+    const y = WX.scan;
+    const lg = ctx.createLinearGradient(0, y - 26, 0, y + 26);
+    lg.addColorStop(0, 'rgba(34,197,94,0)');
+    lg.addColorStop(.5, 'rgba(187,247,208,' + (.10 + .1 * mc) + ')');
+    lg.addColorStop(1, 'rgba(34,197,94,0)');
+    ctx.fillStyle = lg; ctx.fillRect(0, y - 26, VW, 52);
   }
   ctx.fillStyle = 'rgba(0,255,140,0.05)'; ctx.fillRect(0, 0, VW, 600);
   ctx.textAlign = 'left';
 }
+/* Bảng điểm đặt đồ theo chế độ hiện hành: tuyết dùng WX_SPOT (V50), ba chế độ
+   V55 dùng WX_WPROP. Cùng một hàm để wxPropsFront không phải biết ai đang bật. */
+function wxSpots() {
+  const m = S.weather;
+  if (m === 'snow') return WX_SPOT[S.scene];
+  const tbl = WX_WPROP[m];
+  return tbl ? tbl[S.scene] : null;
+}
 function wxAfterRender() {
   const m = S.weather;
-  if (m !== 'snow' && m !== 'rain' && m !== 'matrix') return;
   const VW = (typeof vsLogicalW === 'function' ? vsLogicalW() : 960);
   const KX = (typeof vsKx === 'function' ? vsKx() : 1);
+  const camX = window._camX || 0;
+  const outdoor = S.scene !== 'INPEACE' && S.scene !== 'HELL';
   ctx.save();
   ctx.setTransform(KX, 0, 0, 1, 0, 0);
-  if (m === 'rain') wxRain(VW);
-  else if (m === 'matrix') wxMatrix(VW);
-  else if (S.scene === 'WORLD') { wxSnowWorld(VW); wxPropsFront(); }
-  else if (S.scene === 'STREET') { wxSnowStreet(window._camX || 0, VW); wxPropsFront(window._camX || 0); }
-  else if (S.scene !== 'INPEACE' && S.scene !== 'HELL') {
+  if (m === 'sun') {
+    /* Nắng chỉ vẽ ở Khu 1 + Phố Ngoài: Thiên Đàng đã có tia nắng riêng của
+       js/cloud-vfx.js (V54), vẽ thêm là hai bộ tia chéo nhau. */
+    if (S.scene === 'WORLD') { wxSunSky(VW); wxSunFountain(); wxWProps(-60, VW + 60); wxPropsFront(); }
+    else if (S.scene === 'STREET') {
+      ctx.save(); ctx.translate(-camX, 0); wxWProps(camX - 60, camX + VW + 60); ctx.restore();
+      wxSunSky(VW); wxPropsFront(camX);
+    }
+  } else if (m === 'rain') {
+    wxRain(VW, camX);
+    if (S.scene === 'WORLD') wxPropsFront();
+    else if (S.scene === 'STREET') wxPropsFront(camX);
+  } else if (m === 'matrix') {
+    wxMatrix(VW, camX);
+    if (S.scene === 'WORLD') wxPropsFront();
+    else if (S.scene === 'STREET') wxPropsFront(camX);
+  } else if (S.scene === 'WORLD') { wxSnowWorld(VW); wxPropsFront(); }
+  else if (S.scene === 'STREET') { wxSnowStreet(camX, VW); wxPropsFront(camX); }
+  else if (outdoor) {
     /* HEAVEN / Khu 3-4-6 có nền riêng: chỉ rơi tuyết, không đọng mái */
     WX.flakes.forEach(f => {
       ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')';
@@ -408,7 +1153,7 @@ function wxAfterRender() {
    nên ở đây phải dựng lại phép trừ camera y hệt — nếu không nhân vật bị vẽ
    lệch nguyên một đoạn camX. */
 function wxPropsFront(camX) {
-  const spots = WX_SPOT[S.scene];
+  const spots = wxSpots();
   if (!spots || typeof drawSprite !== 'function') return;
   const feet = S.p.y + 30;
   if (!spots.some(s => feet > s[1] - 4)) return;
@@ -418,18 +1163,268 @@ function wxPropsFront(camX) {
   ctx.restore();
 }
 
-/* ---------- 5. NHẠC GIÁNG SINH ---------- */
-const XH_URL = 'assets/sfx/xmas_bgm.mp3';
-const XH_VOL = .45, XH_DUCK = .11;          // duck ~25% như hell.js:1540
-const XH_AUDIO = { tried: false, buf: null, src: null, gain: null, want: -1, on: false };
+/* ---------- 4f. V55: SÉT + ÂM MÔI TRƯỜNG TỔNG HỢP (Web Audio) ---------- */
+/* Tia sét dựng một lần rồi vẽ trong ~0.4 giây: thân chính gãy khúc 9-14 đoạn
+   + 2-4 nhánh, tất cả toạ độ SCREEN nên không phải lo hệ toạ độ thế giới. */
+function wxMakeBolt(VW) {
+  const rnd = wxRnd((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  const pts = [];
+  let x = VW * (.12 + rnd() * .76), y = -14;
+  const yEnd = 190 + rnd() * 210;
+  pts.push([x, y]);
+  while (y < yEnd) { y += 15 + rnd() * 26; x += (rnd() - .5) * 58; pts.push([x, y]); }
+  const br = [];
+  for (let i = 2; i < pts.length - 1; i++) {
+    if (rnd() > .45) continue;
+    const seg = [[pts[i][0], pts[i][1]]];
+    let bx = pts[i][0], by = pts[i][1];
+    const n = 2 + ((rnd() * 3) | 0);
+    for (let j = 0; j < n; j++) { bx += (rnd() - .5) * 74; by += 11 + rnd() * 20; seg.push([bx, by]); }
+    br.push(seg);
+  }
+  const g = pts[pts.length - 1];
+  WX.bolt = { pts: pts, br: br, t: 0, life: .34 + rnd() * .14, ground: g };
+  WX.flash = .26 + rnd() * .06;      // đỉnh ~0.13 alpha toàn màn — giật mình chứ không loá
+  WX.hits.push({ x: g[0] + (S.scene === 'STREET' ? (window._camX || 0) : 0), y: g[1],
+                 age: 0, life: .8, rx: 20 });
+  wxThunder(.55 + rnd() * .9);            // tiếng đi sau ánh sáng vài phần giây
+  wxBlip(1.6, .05);
+}
+/* Mọi âm của V55 đi qua đây chứ KHÔNG đụng SFX.gain (đường bgm.mp3) hay
+   WX_BGM (nhạc thời tiết V56) — nên bật nắng/mưa vẫn nghe nhạc nền như cũ. */
+const WA = { rain: null, rainWant: -1, hum: null, humWant: -1, noise: null };
+function wxAmbLevel(base) {
+  try {
+    if (typeof sfxMuted === 'function' && sfxMuted()) return 0;
+    if (typeof SFX !== 'undefined' && !SFX.on) return 0;   // chưa thao tác thật → context suspended
+    if (typeof openModalEl === 'function' && openModalEl()) return base * .18;
+  } catch (e) {}
+  return base;
+}
+function wxNoise() {
+  if (WA.noise) return WA.noise;
+  const a = xhCtx(); if (!a) return null;
+  try {
+    const n = Math.floor(a.sampleRate * 2.5);
+    const b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) {           // noise pha hồng — mềm hơn white, không rít
+      const w = Math.random() * 2 - 1;
+      last = (last + .02 * w) / 1.02; d[i] = last * 3.2;
+    }
+    WA.noise = b; return b;
+  } catch (e) { return null; }
+}
+function wxSrc(buf, loop) {
+  const a = xhCtx(); if (!a || !buf) return null;
+  try { const s = a.createBufferSource(); s.buffer = buf; s.loop = !!loop; s.start(a.currentTime); return s; }
+  catch (e) { return null; }
+}
+function wxTone(type, f0, f1, t, dur, peak, filt) {
+  const a = xhCtx(); if (!a) return;
+  try {
+    const o = a.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * .8);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + Math.min(.03, dur * .3));
+    g.gain.exponentialRampToValueAtTime(.0006, t + dur);
+    let node = o;
+    if (filt) { const bq = a.createBiquadFilter(); bq.type = filt[0]; bq.frequency.value = filt[1];
+      bq.Q.value = filt[2] || 1; o.connect(bq); node = bq; }
+    node.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + .05);
+    setTimeout(() => { try { o.disconnect(); g.disconnect(); if (filt) node.disconnect(); } catch (e) {} }, (dur + .3) * 1000);
+  } catch (e) {}
+}
+/* Tiếng mưa: noise chạy loop qua bandpass (xào xạc) + lowpass (rì nền) */
+function wxRainLoop(on) {
+  const a = xhCtx(); if (!a) return;
+  if (on && !WA.rain) {
+    const buf = wxNoise(); if (!buf) return;
+    const s = wxSrc(buf, true); if (!s) return;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = .55;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
+    const g = a.createGain(); g.gain.value = 0;
+    const g2 = a.createGain(); g2.gain.value = 0;
+    s.connect(bp); bp.connect(g); g.connect(a.destination);
+    s.connect(lp); lp.connect(g2); g2.connect(a.destination);
+    WA.rain = { s: s, g: g, g2: g2, bp: bp, lp: lp };
+    WA.rainWant = -1;
+  } else if (!on && WA.rain) {
+    const r = WA.rain; WA.rain = null; WA.rainWant = -1;
+    try {
+      r.g.gain.setTargetAtTime(0, a.currentTime, .3);
+      r.g2.gain.setTargetAtTime(0, a.currentTime, .3);
+      setTimeout(() => { try { r.s.stop(); r.s.disconnect(); r.bp.disconnect(); r.lp.disconnect();
+        r.g.disconnect(); r.g2.disconnect(); } catch (e) {} }, 1100);
+    } catch (e) { try { r.s.stop(); } catch (e2) {} }
+  }
+}
+/* Tiếng matrix: hum 52Hz + dao động nhẹ, như phòng server */
+function wxHumLoop(on) {
+  const a = xhCtx(); if (!a) return;
+  if (on && !WA.hum) {
+    try {
+      const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = 52;
+      const o2 = a.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 156;
+      const g = a.createGain(); g.gain.value = 0;
+      const g2 = a.createGain(); g2.gain.value = 0;
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+      o.connect(g); g.connect(lp); lp.connect(a.destination);
+      o2.connect(g2); g2.connect(lp);
+      o.start(a.currentTime); o2.start(a.currentTime);
+      WA.hum = { o: o, o2: o2, g: g, g2: g2, lp: lp };
+      WA.humWant = -1;
+    } catch (e) { WA.hum = null; }
+  } else if (!on && WA.hum) {
+    const h = WA.hum; WA.hum = null; WA.humWant = -1;
+    try {
+      h.g.gain.setTargetAtTime(0, a.currentTime, .25);
+      h.g2.gain.setTargetAtTime(0, a.currentTime, .25);
+      setTimeout(() => { try { h.o.stop(); h.o2.stop(); h.o.disconnect(); h.o2.disconnect();
+        h.g.disconnect(); h.g2.disconnect(); h.lp.disconnect(); } catch (e) {} }, 900);
+    } catch (e) { try { h.o.stop(); h.o2.stop(); } catch (e2) {} }
+  }
+}
+/* Sấm: noise qua lowpass quét xuống + sub 48Hz, hai đợt rung */
+function wxThunder(delay) {
+  const lvl = wxAmbLevel(.5); if (lvl <= 0) return;
+  const a = xhCtx(); const buf = wxNoise();
+  if (!a || !buf) return;
+  const t = a.currentTime + (delay || .6);
+  try {
+    const s = a.createBufferSource(); s.buffer = buf;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, t);
+    lp.frequency.exponentialRampToValueAtTime(70, t + 2.6);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(lvl, t + .14);
+    g.gain.exponentialRampToValueAtTime(lvl * .45, t + .9);
+    g.gain.linearRampToValueAtTime(lvl * .8, t + 1.25);
+    g.gain.exponentialRampToValueAtTime(.0008, t + 3.0);
+    s.connect(lp); lp.connect(g); g.connect(a.destination);
+    s.start(t, Math.random() * 1.2, 3.0);
+    const o = a.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(50, t); o.frequency.exponentialRampToValueAtTime(27, t + 2.4);
+    const og = a.createGain();
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(lvl * .7, t + .2);
+    og.gain.exponentialRampToValueAtTime(.0008, t + 2.7);
+    o.connect(og); og.connect(a.destination);
+    o.start(t); o.stop(t + 2.8);
+    setTimeout(() => { try { s.disconnect(); lp.disconnect(); g.disconnect();
+      o.disconnect(); og.disconnect(); } catch (e) {} }, 3600);
+  } catch (e) {}
+}
+/* Chim hót: 2-4 нот sine quét lên rồi rơi, rất ngắn */
+function wxChirp() {
+  const lvl = wxAmbLevel(.10); if (lvl <= 0) return;
+  const a = xhCtx(); if (!a) return;
+  const t0 = a.currentTime + .04, n = 2 + ((Math.random() * 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * (.10 + Math.random() * .07);
+    const f = 2250 + Math.random() * 1150;
+    wxTone('sine', f, f * 1.55, t, .12, lvl);
+    if (Math.random() < .5) wxTone('sine', f * 1.5, f * .95, t + .06, .09, lvl * .7);
+  }
+}
+/* Gió lùa: noise qua bandpass quét 260→780Hz, envelope cong */
+function wxGust() {
+  const lvl = wxAmbLevel(.07); if (lvl <= 0) return;
+  const a = xhCtx(); const buf = wxNoise();
+  if (!a || !buf) return;
+  const t = a.currentTime;
+  try {
+    const s = a.createBufferSource(); s.buffer = buf; s.loop = true;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .8;
+    bp.frequency.setValueAtTime(240, t);
+    bp.frequency.linearRampToValueAtTime(760, t + 1.5);
+    bp.frequency.linearRampToValueAtTime(300, t + 3.3);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(lvl, t + 1.1);
+    g.gain.linearRampToValueAtTime(0, t + 3.3);
+    s.connect(bp); bp.connect(g); g.connect(a.destination);
+    s.start(t); s.stop(t + 3.5);
+    setTimeout(() => { try { s.disconnect(); bp.disconnect(); g.disconnect(); } catch (e) {} }, 4200);
+  } catch (e) {}
+}
+/* Bíp dữ liệu (matrix) + một tiếng "pop" nhỏ khi sét đánh */
+function wxBlip(vol, freq) {
+  const lvl = wxAmbLevel(vol || .05); if (lvl <= 0) return;
+  const a = xhCtx(); if (!a) return;
+  const t = a.currentTime + .01;
+  wxTone('triangle', freq || (900 + Math.random() * 1400), freq ? freq * .6 : 640, t, .09, lvl, ['highpass', 700, 1]);
+}
+function wxAmbience(dt) {
+  try {
+    const a = xhCtx(); if (!a) return;
+    const m = S.weather, dead = S.scene === 'INPEACE' || S.scene === 'HELL';
+    const wantRain = !dead && m === 'rain' && WX.rainCover > .04;
+    const wantHum = !dead && m === 'matrix' && WX.matrixCover > .04;
+    if (wantRain !== !!WA.rain) wxRainLoop(wantRain);
+    if (wantHum !== !!WA.hum) wxHumLoop(wantHum);
+    if (WA.rain) {
+      const w = wxAmbLevel(.045 + .085 * WX.rainCover);
+      if (Math.abs(w - WA.rainWant) > .004) {
+        WA.rainWant = w;
+        WA.rain.g.gain.setTargetAtTime(w, a.currentTime, .6);
+        WA.rain.g2.gain.setTargetAtTime(w * 1.5, a.currentTime, .6);
+        WA.rain.bp.frequency.setTargetAtTime(1000 + 500 * WX.rainCover, a.currentTime, .8);
+      }
+    }
+    if (WA.hum) {
+      const w = wxAmbLevel(.03), w2 = wxAmbLevel(.008);
+      if (Math.abs(w - WA.humWant) > .002) {
+        WA.humWant = w;
+        WA.hum.g.gain.setTargetAtTime(w, a.currentTime, .7);
+        WA.hum.g2.gain.setTargetAtTime(w2, a.currentTime, .7);
+      }
+    }
+    if (m === 'matrix') {
+      WX.blipT -= dt;
+      if (WX.blipT <= 0) { WX.blipT = 1.8 + Math.random() * 3.4; wxBlip(.045); }
+    }
+  } catch (e) {}
+}
+
+/* ---------- 5. NHẠC NỀN RIÊNG THEO CHẾ ĐỘ THỜI TIẾT (V56) ---------- */
+/* 'sun' cố tình KHÔNG có trong bảng: nắng đẹp thì để bgm.mp3 của thành phố chạy
+   như cũ. Mỗi track mang luôn phần trạng thái của nó (wxBgmTrk khởi tạo lazy)
+   nên tắt/bật từng bài chỉ là việc của riêng bài đó, còn quy tắc "một bản nhạc
+   duy nhất" nằm ở wxBgmStart(): trước khi bật, nó dừng HẲN hai track kia.
+   Âm lượng lấy theo RMS đo thật của từng file (xmas .157, rain .133, matrix
+   .136) — rain/matrix phải đẩy gain lên một chút mới ngang tai với Noel. */
+const WX_BGM = {
+  snow: { url: 'assets/sfx/xmas_bgm.mp3', vol: .45, duck: .11 },
+  rain: { url: 'assets/sfx/rain_bgm.mp3', vol: .50, duck: .125 },
+  matrix: { url: 'assets/sfx/matrix_bgm.mp3', vol: .48, duck: .12 }
+};
+/* Track đang được phép phát (key của WX_BGM) hoặc null = sân khấu cho bgm.mp3. */
+let WX_MUSIC = null;
+function wxBgmTrk(m) {
+  const t = WX_BGM[m];
+  if (!t) return null;
+  if (!t.kill) { t.tried = false; t.bad = false; t.buf = null; t.src = null; t.gain = null; t.want = -1; t.kill = []; }
+  return t;
+}
+/* Chế độ đang chọn có bài riêng KHÔNG hỏng hay không. Thiếu file mp3 (fetch 404,
+   decode lỗi) chỉ console.warn MỘT lần rồi đánh dấu bad: coi như chế độ đó chẳng
+   có nhạc riêng → bgm.mp3 của thành phố quay lại, thay vì để người chơi ngồi im
+   lặng vì một asset vắng mặt. */
+function wxBgmPick() {
+  const t = wxBgmTrk(S.weather);
+  return t && !t.bad ? S.weather : null;
+}
 /* Nguồn ĐÃ rút khỏi bản nghe nhưng còn chờ hết 700ms fade-out mới stop() thật.
-   Bấm Nắng↔Tuyết vài lần trong chưa đầy giây tạo thêm cặp BufferSource+Gain
-   mới trong khi cặp cũ chưa tắt → nghe chồng 2-3 lớp nhạc cùng lúc. Mọi đường
-   START gọi xhKillPending() trước nên tại một thời điểm chỉ MỘT nguồn xmas phát. */
-const XH_KILL = [];
-function xhKillPending() {
-  while (XH_KILL.length) {
-    const k = XH_KILL.pop();
+   Bấm qua lại giữa các chế độ vài lần trong chưa đầy giây tạo thêm cặp
+   BufferSource+Gain mới trong khi cặp cũ chưa tắt → nghe chồng 2-3 lớp nhạc.
+   Mọi đường START gọi hàm này trước nên tại một thời điểm chỉ MỘT nguồn phát. */
+function wxBgmKill(t) {
+  while (t.kill.length) {
+    const k = t.kill.pop();
     try { k.s.stop(); } catch (e) {}
     try { k.s.disconnect(); } catch (e) {}
     try { if (k.g) k.g.disconnect(); } catch (e) {}
@@ -440,42 +1435,47 @@ function xhCtx() {
   try { if (typeof getAC === 'function') return getAC(); } catch (e) {}
   return null;
 }
-function xhBgmLoad() {
-  if (XH_AUDIO.tried) return;
-  XH_AUDIO.tried = true;
+function wxBgmLoad(m) {
+  const t = wxBgmTrk(m);
+  if (!t || t.tried) return;
+  t.tried = true;
   if (!window.fetch) return;
   const a = xhCtx();
-  if (!a) { console.warn('[noel] trình duyệt không có Web Audio — nhạc Giáng Sinh im lặng.'); return; }
+  if (!a) { console.warn('[noel] trình duyệt không có Web Audio — nhạc thời tiết im lặng.'); return; }
   try {
-    fetch(XH_URL).then(r => {
+    fetch(t.url).then(r => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.arrayBuffer();
     }).then(b => a.decodeAudioData(b)).then(buf => {
-      XH_AUDIO.buf = buf;
-      if (S.weather === 'snow') xhBgmStart();
-    }).catch(e => { console.warn('[noel] bỏ qua nhạc Giáng Sinh: ' + ((e && e.message) || e)); });
-  } catch (e) { console.warn('[noel] bỏ qua nhạc Giáng Sinh: ' + ((e && e.message) || e)); }
+      t.buf = buf;
+      /* Bài này vẫn là bài được chọn lúc file về → bật ngay, không chờ frame. */
+      if (WX_MUSIC === m) wxBgmStart(m);
+    }).catch(e => { t.bad = true; if (WX_MUSIC === m) WX_MUSIC = null; console.warn('[noel] bỏ qua ' + t.url + ': ' + ((e && e.message) || e)); });
+  } catch (e) { t.bad = true; if (WX_MUSIC === m) WX_MUSIC = null; console.warn('[noel] bỏ qua ' + t.url + ': ' + ((e && e.message) || e)); }
 }
-function xhBgmStart() {
-  const a = xhCtx();
-  if (!a || !XH_AUDIO.buf || XH_AUDIO.src) return;
-  xhKillPending();          // không để lại nguồn cũ đang fade đè lên nguồn mới
+function wxBgmStart(m) {
+  for (const k in WX_BGM) if (k !== m) wxBgmStop(k);
+  const a = xhCtx(), t = wxBgmTrk(m);
+  if (!a || !t || !t.buf || t.src) return;
+  wxBgmKill(t);          // không để lại nguồn cũ đang fade đè lên nguồn mới
   try {
     const g = a.createGain(); g.gain.value = 0; g.connect(a.destination);
     const s = a.createBufferSource();
-    s.buffer = XH_AUDIO.buf; s.loop = true; s.connect(g);
+    s.buffer = t.buf; s.loop = true; s.connect(g);
     s.start(a.currentTime);
-    XH_AUDIO.src = s; XH_AUDIO.gain = g; XH_AUDIO.want = -1;
-    g.gain.setTargetAtTime(xhLevel(), a.currentTime, .75);
-    XH_AUDIO.want = xhLevel();
-  } catch (e) { XH_AUDIO.src = null; XH_AUDIO.gain = null; }
+    t.src = s; t.gain = g; t.want = -1;
+    g.gain.setTargetAtTime(wxBgmLevel(t), a.currentTime, .75);
+    t.want = wxBgmLevel(t);
+  } catch (e) { t.src = null; t.gain = null; }
 }
-function xhBgmStop() {
-  const a = xhCtx(), s = XH_AUDIO.src, g = XH_AUDIO.gain;
-  XH_AUDIO.src = null; XH_AUDIO.gain = null; XH_AUDIO.want = -1;
+function wxBgmStop(m) {
+  const t = wxBgmTrk(m);
+  if (!t) return;
+  const a = xhCtx(), s = t.src, g = t.gain;
+  t.src = null; t.gain = null; t.want = -1;
   if (!s) return;
   const k = { s: s, g: g };
-  XH_KILL.push(k);
+  t.kill.push(k);
   try {
     if (g && a) {
       g.gain.cancelScheduledValues(a.currentTime);
@@ -483,46 +1483,62 @@ function xhBgmStop() {
       g.gain.setTargetAtTime(0, a.currentTime, .18);
     }
     /* setTimeout chứ không stop() ngay: stop giữa chừng là nghe "cắt" tiếng.
-       Nếu người chơi bật tuyết lại trước khi hết 700ms, xhKillPending() splice
-       phần tử này khỏi XH_KILL nên callback dưới chỉ là lượt vô ích. */
+       Nếu người chơi bật lại bài này trước khi hết 700ms, wxBgmKill splice
+       phần tử khỏi t.kill nên callback dưới chỉ là lượt vô ích. */
     setTimeout(() => {
-      const i = XH_KILL.indexOf(k);
+      const i = t.kill.indexOf(k);
       if (i < 0) return;
-      XH_KILL.splice(i, 1);
+      t.kill.splice(i, 1);
       try { s.stop(); } catch (e) {}
       try { s.disconnect(); if (g) g.disconnect(); } catch (e) {}
     }, 700);
   } catch (e) { try { s.stop(); } catch (e2) {} }
 }
-function xhLevel() {
+function wxBgmLevel(t) {
   if (typeof sfxMuted === 'function' && sfxMuted()) return 0;
-  if (typeof openModalEl === 'function' && openModalEl()) return XH_DUCK;
-  return XH_VOL;
+  /* sfxUiOpen() = modal HOẶC hộp hội thoại #dialog — đúng bằng ngưỡng mà sfx.js
+     dùng để duck bgm.mp3 (sfx.js:230). Chỉ nhìn openModalEl() thì mở hộp nói
+     chuyện với NPC, nhạc thời tiết vẫn tòe lòe trong khi nhạc phố đã nhỏ lại. */
+  if (typeof sfxUiOpen === 'function' ? sfxUiOpen()
+    : (typeof openModalEl === 'function' && openModalEl())) return t.duck;
+  return t.vol;
 }
-function xhBgmSync() {
-  const a = xhCtx();
-  if (!a || !XH_AUDIO.gain || !XH_AUDIO.src) return;
-  const want = xhLevel();
-  if (want === XH_AUDIO.want) return;
-  XH_AUDIO.want = want;
-  try { XH_AUDIO.gain.gain.setTargetAtTime(want, a.currentTime, want === XH_VOL ? .75 : .18); } catch (e) {}
+function wxBgmSync(m) {
+  const a = xhCtx(), t = wxBgmTrk(m);
+  if (!a || !t || !t.gain || !t.src) return;
+  const want = wxBgmLevel(t);
+  if (want === t.want) return;
+  t.want = want;
+  try { t.gain.gain.setTargetAtTime(want, a.currentTime, want === t.vol ? .75 : .18); } catch (e) {}
 }
-/* Một đường duy nhất canh theo S.scene + S.weather: vào/ra Khu 5-6 tắt hẳn,
-   đổi chế độ thời tiết cũng tắt hẳn (spec V50 mục 4). */
-function xhBgmStep() {
+/* Một đường duy nhất canh theo S.scene + S.weather: vào/ra Khu 5-6 nhường hẳn
+   (hai khu đó có wrapper nhạc riêng), đổi chế độ thời tiết thì tắt bài cũ rồi
+   bật bài mới — sang Nắng là không bài nào, bgm.mp3 tự quay lại. */
+function wxBgmStep() {
   try {
     const sc = S.scene;
-    const want = S.weather === 'snow' && sc !== 'INPEACE' && sc !== 'HELL';
-    if (want !== XH_AUDIO.on) {
-      XH_AUDIO.on = want;
-      if (want) { xhBgmLoad(); xhBgmStart(); } else xhBgmStop();
+    const want = (sc !== 'INPEACE' && sc !== 'HELL') ? wxBgmPick() : null;
+    if (want !== WX_MUSIC) {
+      if (WX_MUSIC) wxBgmStop(WX_MUSIC);
+      WX_MUSIC = want;
+      if (want) { wxBgmLoad(want); wxBgmStart(want); }
     }
-    if (want) xhBgmSync();
+    if (want) wxBgmSync(want);
   } catch (e) {}
 }
+/* Chỉ cho nút unlock: wxBgmStep chạy mỗi frame nhưng trước thao tác thật thì
+   AudioContext còn suspended, nên bật sớm cũng vô ích. */
+function wxBgmArm() {
+  if (S.scene === 'INPEACE' || S.scene === 'HELL') return;
+  const m = wxBgmPick();
+  if (!m) return;
+  WX_MUSIC = m;
+  wxBgmLoad(m);
+  wxBgmStart(m);
+}
 
-/* ---------- 5b. TẮT NHẠC NỀN CŨ KHI BẬT TUYẾT (V51) ---------- */
-/* sfx.js giữ bgm.mp3 của thành phố phát NHỜ NHẠC Noel (SFX.gain luôn ở
+/* ---------- 5b. TẮT NHẠC NỀN CŨ KHI CÓ NHẠC THỜI TIẾT (V51 → V56) ---------- */
+/* sfx.js giữ bgm.mp3 của thành phố phát SONG SONG (SFX.gain luôn ở
    SFX_BGM.vol .4 khi không mở modal), hai đường âm thanh độc lập nên chồng lên
    nhau thành một hỗn hợp. Cách chữa lấy nguyên từ js/inpeace.js:2011 và
    js/hell.js:1632: bọc sfxBgmDuck — hàm đó chạy mỗi frame từ wrapper update()
@@ -531,19 +1547,19 @@ function xhBgmStep() {
    hàm gốc tự tính lại thấy khác (.4) và mở lên, không cần sửa một dòng nào
    của sfx.js.
    Điều kiện NHƯỜNG (gọi hàm gốc):
-     · S.weather !== 'snow'  → trả lại bản nhạc thành phố.
-     · INPEACE / HELL        → tuyết vốn đã tắt ở hai khu này (xhBgmStep) và
-       wrapper của Khu 5/Khu 6 đang giữ quyền chọn nhạc cho khu; wrapper của
-       module này nạp CUỐI nên đứng ngoài cùng, phải nhường lại. */
+     · Nắng đẹp / chế độ không có bài riêng → trả lại bản nhạc thành phố.
+     · INPEACE / HELL        → nhạc thời tiết vốn đã tắt ở hai khu này
+       (wxBgmStep) và wrapper của Khu 5/Khu 6 đang giữ quyền chọn nhạc cho khu;
+       wrapper của module này nạp CUỐI nên đứng ngoài cùng, phải nhường lại. */
 const _wxOldDuck = sfxBgmDuck;
 sfxBgmDuck = function () {
-  if (S.weather !== 'snow' || S.scene === 'INPEACE' || S.scene === 'HELL') {
+  if (!wxBgmPick() || S.scene === 'INPEACE' || S.scene === 'HELL') {
     _wxOldDuck.apply(this, arguments); return;
   }
   try {
     /* SFX.on: chưa bấm unlock thì AudioContext còn suspended, SFX.gain chưa
        tồn tại. Không gọi _wxOldDuck ở nhánh này: nó sẽ sfxBgmStart() bản nhạc
-       phố ngay dưới tuyết rồi phải fade ra, tốn một nguồn vô ích. */
+       phố ngay dưới mưa/tuyết rồi phải fade ra, tốn một nguồn vô ích. */
     if (typeof SFX !== 'undefined' && SFX.on && SFX.gain && SFX.duck !== 0) {
       SFX.duck = 0;
       SFX.gain.gain.setTargetAtTime(0, SFX.ctx.currentTime, SFX_BGM.tc);
@@ -576,9 +1592,19 @@ function wxSet(m) {
   S.weather = m;
   if (m === 'snow' && WX.cover < .15) WX.cover = .15;
   if (m !== 'snow') { WX.prints.length = 0; WX.breath.length = 0; }
-  /* KHÔNG đặt XH_AUDIO.on = false ở đây: xhBgmSo sánh want với on, nếu ép
-     on = false thì chiều tắt (snow → nắng/mưa/matrix) sẽ bị coi là "đã tắt
-     sẵn" và bản nhạc cứ phát mãi. */
+  /* V55: nước đọng / mạch sáng NHẬP LUÔN theo chế độ mới (wxStep sẽ giữ mốc
+     .08 rồi tích lên ~12s); tia sét và bụi nắng dọn ngay để không sót hình. */
+  if (m !== 'rain') { WX.bolt = null; WX.flash = 0; WX.hits.length = 0; WX.kick.length = 0; }
+  if (m !== 'matrix') { WX.gprint.length = 0; WX.ghost.length = 0; WX.scan = -1; }
+  if (m === 'rain') { WX.nextBolt = 5 + Math.random() * 5; WX.birdT = 99; WX.gustT = 99; }
+  if (m === 'sun') { WX.birdT = 3 + Math.random() * 4; WX.gustT = 5 + Math.random() * 5; }
+  /* V56: gọi wxBgmStep NGAY tại đây chứ không chờ frame — bảng chọn thời tiết
+     nằm trong modal Cài đặt mà engine pause update() khi mở hộp, nên nếu chỉ
+     dựa vào vòng lặp thì đổi Mưa↔Matrix giữa hai lần đóng modal sẽ không bật
+     bài nào (hoặc tệ hơn: bài cũ vẫn phát). wxBgmStep tự so sánh với WX_MUSIC
+     nên tuyệt đối không đặt WX_MUSIC = null ở đây: nó sẽ tưởng bài mới đã bật
+     sẵn và để luôn hai bản nhạc cùng chạy. */
+  wxBgmStep();
   if (typeof syncWeatherBadge === 'function') syncWeatherBadge();
   if (typeof beep === 'function') beep(420);
   wxPersist();
@@ -598,7 +1624,7 @@ function wxBuildPicker() {
       box.appendChild(b);
     });
     const hr = document.createElement('span');
-    hr.textContent = 'Tuyết dày dần ~15 giây, tan ~8 giây';
+    hr.textContent = 'Tuyết dày ~15s · vũng nước & mạch sáng tích ~12s, tan ~9s';
     hr.style.cssText = 'font-size:9px;color:#5b7fa6;font-weight:700;padding:2px 2px 0';
     box.appendChild(hr);
   }
@@ -646,7 +1672,7 @@ update = function () {
     const dt = WX.last ? Math.min(.1, Math.max(0, (now - WX.last) / 1000)) : 1 / 60;
     WX.last = now;
     wxStep(dt);
-    xhBgmStep();
+    wxBgmStep();
   } catch (e) {}
 };
 const _wxOldRender = render;
@@ -703,7 +1729,7 @@ wxSeed = function () {
   /* nhạc chỉ được phép phát sau thao tác thật (context còn suspended) */
   const unlock = () => {
     if (typeof sfxUnlock === 'function') { try { sfxUnlock(); } catch (e) {} }
-    if (S.weather === 'snow') { xhBgmLoad(); xhBgmStart(); }
+    wxBgmArm();
     window.removeEventListener('pointerdown', unlock, true);
     window.removeEventListener('keydown', unlock, true);
   };

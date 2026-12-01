@@ -19,6 +19,8 @@
                            từng loại mà không lệch chân.
      hell_bg.png           1024x572, nền Địa Ngục chuyển từ WebP sang PNG thật
                            để offline/PWA đọc được và không lem thêm khi vẽ.
+     cloud_wisps.png       704x384 (V54), 4 bông mây lưới 2x2 ô 352x192 CĂN
+                           GIỮA cả hai trục + blur alpha 2px. Nguồn 1376x768.
      hell_st1..5.png       5 trạm, GIỮ NGUYÊN khổ ảnh nguồn (không cắt ô, không
                            dời cụm) — hell.js tự neo ĐÁY ảnh xuống mặt sàn và
                            tự co theo chiều cao trạm. Xem bakeFlat() bên dưới.
@@ -334,7 +336,7 @@ async function bakeFlat(srcRel, outRel, pocketMin) {
    để sừng / đuôi / vũ khí rời khỏi thân không bị bỏ lại ngoài ô.
    hell.js phải biết kích thước NÉT của từng ô để co về chiều cao mong muốn
    mà không lệch chân, nên hàm này in bảng "cN nét WxH" — chép vào HL_JINK. */
-async function bakeCells(srcRel, outRel, xbands, CW, CH, foot) {
+async function bakeCells(srcRel, outRel, xbands, CW, CH, foot, fitH) {
   const src = path.join(ROOT, srcRel), out = path.join(ROOT, outRel);
   const im = await readRGBA(src);
   const W = im.w, H = im.h;
@@ -352,7 +354,11 @@ async function bakeCells(srcRel, outRel, xbands, CW, CH, foot) {
     }
     if (!n) { console.error('  Ô ' + c + ' trắng toàn bộ — sai dải cột?'); process.exit(1); }
     const lay = makeLayer(im, x0, 0, cw, H, cut);
-    const g = blitCell(png, c * CW, 0, CW, CH, foot, lay, cw, H, { bx0, by0, bx1, by1 }, 0);
+    /* fitH (V55): co nét về chiều cao đó TRƯỚC KHI ghi, dùng cho các sheet mà
+       nét cao gần bằng cả ảnh nguồn (3 sheet thời tiết: mực 511-641px trong ảnh
+       768px) — nếu không thì ô ra phải cao 680px, tốn bộ nhớ đệm vô ích.
+       Bỏ trống (=0) thì giữ nguyên tỉ lệ gốc như hell_job_npcs. */
+    const g = blitCell(png, c * CW, 0, CW, CH, foot, lay, cw, H, { bx0, by0, bx1, by1 }, fitH || 0);
     lines.push('  c' + c + ' nét ' + g.dw + 'x' + g.dh + '  (nguồn ' + (bx1 - bx0 + 1) + 'x' +
       (by1 - by0 + 1) + ' @' + (x0 + bx0) + ',' + by0 + ') px=' + n);
   }
@@ -370,6 +376,99 @@ async function bakeCells(srcRel, outRel, xbands, CW, CH, foot) {
       dbg.data[i * 4] = Math.round(255 * a + 255 * (1 - a));
       dbg.data[i * 4 + 1] = Math.round(40 * a);
       dbg.data[i * 4 + 2] = Math.round(180 * a + 255 * (1 - a));
+      dbg.data[i * 4 + 3] = 255;
+    }
+    fs.writeFileSync(p, PNG.sync.write(dbg));
+    console.log('  ảnh soi: ' + path.relative(ROOT, p));
+  }
+}
+
+/* ---------- 6. V54: MÂY BỒNG BỀNH (cloud_wisps.png) ----------
+   Nguồn WebP VP8X 1376x768, lưới 2 hàng x 2 cột trên nền trắng thuần.
+   Khác bake(): mây là cả một dải xơ mỏng, "cụm to nhất" chỉ là một bông trong
+   4-5 bông của cùng một đám nên bỏ qua biggestBlob() và lấy bbox HỢP NHẤT mọi
+   nét (giống bakeCells). Cũng không neo chân: mây trôi tự do, ô ra CĂN GIỮA
+   cả hai trục để cloud-vfx.js chỉ cần vẽ tâm sprite đúng toạ độ đám mây.
+
+   Sau khi blit còn một lớp LÀM MỀM: flood-fill cắt ngang phần viền trắng mờ
+   của bông mây nên mép ra rất gãy, nhìn như sticker hơn là mây. Hạ nguồn
+   688x384 xuống 352x192 (bilinear của blitCell) rồi box-blur alpha 2px theo
+   kiểu PREMULTIPLIED — trung bình cả màu nhân alpha rồi chia lại, nếu không
+   mépcloud sẽ hút màu nền trong suốt (a=0) thành quầng xám đục. */
+function blurCells(png, cols, rows, CW, CH, R) {
+  if (!R) return;
+  const W = png.width, src = Buffer.from(png.data), dst = png.data;
+  const box = 2 * R + 1;
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    const X0 = cx * CW, Y0 = cy * CH;
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const gx = X0 + x, gy = Y0 + y;
+      let ar = 0, ag = 0, ab = 0, aa = 0;
+      for (let j = -R; j <= R; j++) {
+        const sy = gy + j; if (sy < Y0 || sy >= Y0 + CH) continue;
+        for (let i = -R; i <= R; i++) {
+          const sx = gx + i; if (sx < X0 || sx >= X0 + CW) continue;
+          const o = (sy * W + sx) * 4, a = src[o + 3];
+          aa += a; if (!a) continue;
+          ar += src[o] * a; ag += src[o + 1] * a; ab += src[o + 2] * a;
+        }
+      }
+      const o = (gy * W + gx) * 4, na = Math.round(aa / (box * box));
+      if (na <= 0) { dst[o + 3] = 0; continue; }
+      dst[o] = Math.round(ar / aa); dst[o + 1] = Math.round(ag / aa); dst[o + 2] = Math.round(ab / aa);
+      dst[o + 3] = na;
+    }
+  }
+}
+
+async function bakeWisp(srcRel, outRel, cols, rows, CW, CH, blurR) {
+  const src = path.join(ROOT, srcRel), out = path.join(ROOT, outRel);
+  const im = await readRGBA(src);
+  const W = im.w, H = im.h;
+  const png = new PNG({ width: CW * cols, height: CH * rows });
+  const lines = [];
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.round(r * H / rows), ch = Math.round((r + 1) * H / rows) - y0;
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.round(c * W / cols), cw = Math.round((c + 1) * W / cols) - x0;
+      const before = (() => { let n = 0; for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const s = ((y0 + y) * W + (x0 + x)) * 4, mn = Math.min(im.d[s], im.d[s + 1], im.d[s + 2]);
+        if (!(mn >= WHITE_MIN && (255 - im.d[s]) + (255 - im.d[s + 1]) + (255 - im.d[s + 2]) <= WHITE_SUM)) n++;
+      } return n; })();
+      const cut = cutCell(im, x0, y0, cw, ch);
+      let bx0 = cw, bx1 = -1, by0 = ch, by1 = -1, n = 0;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        if (cut.bg[y * cw + x]) continue;
+        n++;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y; if (y > by1) by1 = y;
+      }
+      if (!n) { console.error('  Ô r' + r + 'c' + c + ' trắng toàn bộ sau flood-fill'); process.exit(1); }
+      const lay = makeLayer(im, x0, y0, cw, ch, cut);
+      const sw = bx1 - bx0 + 1, sh = by1 - by0 + 1;
+      const fitH = Math.max(1, Math.round(sh * Math.min(1, CW / sw, CH / sh)));
+      const g = blitCell(png, c * CW, r * CH, CW, CH, Math.round((CH + fitH) / 2), lay, cw, ch, { bx0, by0, bx1, by1 }, fitH);
+      lines.push('  r' + r + 'c' + c + ' nét ' + (bx1 - bx0 + 1) + 'x' + (by1 - by0 + 1) +
+        ' @(' + (x0 + bx0) + ',' + (y0 + by0) + ') giữ ' + n + '/' + before + ' px (' +
+        (100 * n / Math.max(1, before)).toFixed(0) + '%) -> ' + g.dw + 'x' + g.dh + ' giữa ô ' + CW + 'x' + CH);
+    }
+  }
+  blurCells(png, cols, rows, CW, CH, blurR);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, PNG.sync.write(png, { deflateLevel: 9 }));
+  console.log('\n' + path.basename(src) + ' ' + W + 'x' + H + ' -> ' + path.relative(ROOT, out) +
+    '  lưới ' + cols + 'x' + rows + ' ô ' + CW + 'x' + CH + ' (cloud-vfx cắt cw=width/2, ch=height/2)' +
+    ' · blur ' + blurR + 'px');
+  console.log(lines.join('\n'));
+  if (DEBUG) {
+    const p = path.join(ROOT, 'tmp', 'hell', path.basename(outRel).replace('.png', '_debug.png'));
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const dbg = new PNG({ width: png.width, height: png.height });
+    for (let i = 0; i < png.width * png.height; i++) {
+      const a = png.data[i * 4 + 3] / 255;
+      dbg.data[i * 4] = Math.round(png.data[i * 4] * a + 60 * (1 - a));
+      dbg.data[i * 4 + 1] = Math.round(png.data[i * 4 + 1] * a + 200 * (1 - a));
+      dbg.data[i * 4 + 2] = Math.round(png.data[i * 4 + 2] * a + 90 * (1 - a));
       dbg.data[i * 4 + 3] = 255;
     }
     fs.writeFileSync(p, PNG.sync.write(dbg));
@@ -421,6 +520,26 @@ async function bakeCells(srcRel, outRel, xbands, CW, CH, foot) {
      dòng 272 nên weather-noel.js chỉ việc hạ đáy sprite xuống điểm chân. */
   await bake('assets/img/xmas_props.png', 'assets/img/baked/xmas_props.png',
     2, 1, 256, 280, 272, 260, 3000);
+  /* V55: 3 SHEET ĐỒ TRANG TRÍ THEO THỜI TIẾT (mỗi file 1 hàng × 2 cột, WebP
+     VP8X 1376x768). Profile cột (tools/_v55_probe.cjs): hai vật cách nhau một
+     khe trắng thông từ 608..703 (matrix tới 735) nên chia đôi tại 688 là mỗi
+     ô đúng một món, không cụm nào bị cắt.
+     Dùng bakeCells CHỨ KHÔNG bake(): biggestBlob() của bake() chỉ giữ cụm đặc
+     to nhất, mà các sheet này có chi tiết RỜI bắt buộc phải giữ — vịt con đứng
+     cạnh giá ô (mưa), mảnh vỡ nổi quanh khối lập phương (matrix), cánh diều
+     + cột biển của xe kem (nắng). bakeCells lấy bbox HỢP NHẤT nên còn đủ.
+     fitH=260: mực cao 511..641px trong ảnh 768px, co về 260px để runtime vẽ
+     ra 82..105px vẫn nét, và sheet chỉ 544x280 thay vì 544x680.
+     foot=272/CH=280 → FOOT = 0.9714 y hệt xmasProps, wxProps dùng chung một
+     phép hạ đáy. */
+  for (const k of ['sunny', 'rain', 'matrix'])
+    await bakeCells('assets/img/weather_' + k + '_props.png',
+      'assets/img/baked/weather_' + k + '_props.png', [[0, 687], [688, 1375]], 272, 280, 272, 260);
+  /* V54: 4 BÔNG MÂY cho js/cloud-vfx.js — lưới 2x2 đúng như ảnh nguồn, ô ra
+     352x192 CĂN GIỮA (mây không có "chân"), blur 2px cho mềm viền. Sheet
+     704x384 nên runtime cắt bằng cw = img.width / 2, ch = img.height / 2. */
+  await bakeWisp('assets/img/cloud_wisps.png', 'assets/img/baked/cloud_wisps.png',
+    2, 2, 352, 192, 2);
   const bg = await readRGBA(path.join(ROOT, 'assets/img/hell_bg.png'));
   const bgPng = new PNG({ width: bg.w, height: bg.h });
   bgPng.data = Buffer.from(bg.d);
