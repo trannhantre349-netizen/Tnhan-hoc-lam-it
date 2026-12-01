@@ -12,7 +12,24 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
-const CACHE_NAME = 'it-game-v1.108';
+/* v1.112 (V53): js/camera-zoom.js — KÉO HẾT CẢ ĐẠI LỘ. Phần kéo vượt khung phóng
+   nay được đẩy vào camera thật của game (window._camX + S.p.x trừ lại đúng số đó
+   nên thế giới và nhân vật không đổi chỗ), vì vậy ở 1.0× vẫn tuốt được từ đầu tới
+   cuối Phố Ngoài 2880px, Thánh Đường 2400px và Địa Ngục 2880px thay vì chỉ ±260px
+   lệch tâm như V52. Look chỉ sống trong khung vẽ: gỡ ra ở đầu update() và
+   saveGame() để edge-scroll, engine clamp và file lưu luôn thấy trạng thái sạch.
+   Kèm sửa lỗi ghi lệch tâm vào pan (czRoom → czFrame kẹp mốc "không kéo" về đúng
+   vị trí đã biên, pan = 0 không bao giờ bị coi là kéo tràn).
+   v1.111 (V52-fix): js/camera-zoom.js sửa 3 lỗi đo được khi test — (1) khoản dư
+   biên bản đồ bị ghi ngược vào pan làm nhân vật lệch tâm sau mỗi lần zoom (nay có
+   czTrim), (2) nền #app không trả lại màu trời cũ khi về 1.0× (cờ CZ.dark thay cho
+   bộ sentinel chuỗi), (3) nhãn mức zoom in "0.8×" cho 0.85 và "2.20×" cho 2.2.
+   v1.110 (V52): js/camera-zoom.js thêm KÉO CAMERA tự do (panX/panY) — chuột trái/
+   giữa/phải kéo trên canvas, một ngón trượt trên map, ngưỡng 6px chống bấm nhầm,
+   tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
+   Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
+   và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
+const CACHE_NAME = 'it-game-v1.112';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -38,6 +55,7 @@ const PRECACHE = [
   './js/critters.js',
   './js/hell.js',
   './js/mg-trends.js',
+  './js/camera-zoom.js',
   './js/widescreen.js',
   './js/weather-noel.js',
   // --- icon PWA ---

@@ -422,6 +422,19 @@ function wxPropsFront(camX) {
 const XH_URL = 'assets/sfx/xmas_bgm.mp3';
 const XH_VOL = .45, XH_DUCK = .11;          // duck ~25% như hell.js:1540
 const XH_AUDIO = { tried: false, buf: null, src: null, gain: null, want: -1, on: false };
+/* Nguồn ĐÃ rút khỏi bản nghe nhưng còn chờ hết 700ms fade-out mới stop() thật.
+   Bấm Nắng↔Tuyết vài lần trong chưa đầy giây tạo thêm cặp BufferSource+Gain
+   mới trong khi cặp cũ chưa tắt → nghe chồng 2-3 lớp nhạc cùng lúc. Mọi đường
+   START gọi xhKillPending() trước nên tại một thời điểm chỉ MỘT nguồn xmas phát. */
+const XH_KILL = [];
+function xhKillPending() {
+  while (XH_KILL.length) {
+    const k = XH_KILL.pop();
+    try { k.s.stop(); } catch (e) {}
+    try { k.s.disconnect(); } catch (e) {}
+    try { if (k.g) k.g.disconnect(); } catch (e) {}
+  }
+}
 function xhCtx() {
   try { if (typeof sfxCtx === 'function') return sfxCtx(); } catch (e) {}
   try { if (typeof getAC === 'function') return getAC(); } catch (e) {}
@@ -446,6 +459,7 @@ function xhBgmLoad() {
 function xhBgmStart() {
   const a = xhCtx();
   if (!a || !XH_AUDIO.buf || XH_AUDIO.src) return;
+  xhKillPending();          // không để lại nguồn cũ đang fade đè lên nguồn mới
   try {
     const g = a.createGain(); g.gain.value = 0; g.connect(a.destination);
     const s = a.createBufferSource();
@@ -460,13 +474,24 @@ function xhBgmStop() {
   const a = xhCtx(), s = XH_AUDIO.src, g = XH_AUDIO.gain;
   XH_AUDIO.src = null; XH_AUDIO.gain = null; XH_AUDIO.want = -1;
   if (!s) return;
+  const k = { s: s, g: g };
+  XH_KILL.push(k);
   try {
     if (g && a) {
       g.gain.cancelScheduledValues(a.currentTime);
       g.gain.setValueAtTime(g.gain.value, a.currentTime);
       g.gain.setTargetAtTime(0, a.currentTime, .18);
     }
-    setTimeout(() => { try { s.stop(); } catch (e) {} try { s.disconnect(); if (g) g.disconnect(); } catch (e) {} }, 700);
+    /* setTimeout chứ không stop() ngay: stop giữa chừng là nghe "cắt" tiếng.
+       Nếu người chơi bật tuyết lại trước khi hết 700ms, xhKillPending() splice
+       phần tử này khỏi XH_KILL nên callback dưới chỉ là lượt vô ích. */
+    setTimeout(() => {
+      const i = XH_KILL.indexOf(k);
+      if (i < 0) return;
+      XH_KILL.splice(i, 1);
+      try { s.stop(); } catch (e) {}
+      try { s.disconnect(); if (g) g.disconnect(); } catch (e) {}
+    }, 700);
   } catch (e) { try { s.stop(); } catch (e2) {} }
 }
 function xhLevel() {
@@ -495,6 +520,36 @@ function xhBgmStep() {
     if (want) xhBgmSync();
   } catch (e) {}
 }
+
+/* ---------- 5b. TẮT NHẠC NỀN CŨ KHI BẬT TUYẾT (V51) ---------- */
+/* sfx.js giữ bgm.mp3 của thành phố phát NHỜ NHẠC Noel (SFX.gain luôn ở
+   SFX_BGM.vol .4 khi không mở modal), hai đường âm thanh độc lập nên chồng lên
+   nhau thành một hỗn hợp. Cách chữa lấy nguyên từ js/inpeace.js:2011 và
+   js/hell.js:1632: bọc sfxBgmDuck — hàm đó chạy mỗi frame từ wrapper update()
+   của sfx.js:243 và chỉ chịu đụng bản nhạc khi mức SFX.duck KHÁC giá trị nó
+   tính ra. Ép SFX.duck = 0 + gain về 0 thì nhạc phố im; thôi ép là frame sau
+   hàm gốc tự tính lại thấy khác (.4) và mở lên, không cần sửa một dòng nào
+   của sfx.js.
+   Điều kiện NHƯỜNG (gọi hàm gốc):
+     · S.weather !== 'snow'  → trả lại bản nhạc thành phố.
+     · INPEACE / HELL        → tuyết vốn đã tắt ở hai khu này (xhBgmStep) và
+       wrapper của Khu 5/Khu 6 đang giữ quyền chọn nhạc cho khu; wrapper của
+       module này nạp CUỐI nên đứng ngoài cùng, phải nhường lại. */
+const _wxOldDuck = sfxBgmDuck;
+sfxBgmDuck = function () {
+  if (S.weather !== 'snow' || S.scene === 'INPEACE' || S.scene === 'HELL') {
+    _wxOldDuck.apply(this, arguments); return;
+  }
+  try {
+    /* SFX.on: chưa bấm unlock thì AudioContext còn suspended, SFX.gain chưa
+       tồn tại. Không gọi _wxOldDuck ở nhánh này: nó sẽ sfxBgmStart() bản nhạc
+       phố ngay dưới tuyết rồi phải fade ra, tốn một nguồn vô ích. */
+    if (typeof SFX !== 'undefined' && SFX.on && SFX.gain && SFX.duck !== 0) {
+      SFX.duck = 0;
+      SFX.gain.gain.setTargetAtTime(0, SFX.ctx.currentTime, SFX_BGM.tc);
+    }
+  } catch (e) {}
+};
 
 /* ---------- 6. BẢNG CHỌN + LƯU ---------- */
 /* Gương tuỳ chọn: game.js lưu tiến trình bằng saveData() (hàm const, không bọc
