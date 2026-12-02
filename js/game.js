@@ -5356,8 +5356,21 @@ function wmSpots() {
       prog: '🕊️ Không gian thư giãn Zen', img: IMG.ipBg, tint: '#f59e0b' },
     { id: 'HELL', no: 'KHU 6', icon: '🔥', name: 'ĐỊA NGỤC TRẦN NHÂN',
       sub: 'Âm ty rực lửa — hóa thân Quỷ Đỏ Nam/Nữ, tuần tra yêu ma và bái kiến Quỷ Vương',
-      prog: '👹 Hóa thân Quỷ Đỏ', img: wmHellBg(), tint: '#ef4444' }
+      prog: '👹 Hóa thân Quỷ Đỏ', img: wmHellBg(), tint: '#ef4444' },
+    /* V61: KHU 7 luôn mở — hướng Tu Tiên là phần thưởng câu chuyện, không khoá
+       bằng cấp độ như Khu 3. xianxia.js nạp SAU game.js nên cảnh giới phải đọc
+       qua window.XIANXIA lúc mở bản đồ (bản đồ chỉ dựng khi bấm, parse xong rồi). */
+    { id: 'XIANXIA', no: 'KHU 7', icon: '☯️', name: 'TÔNG MÔN TU TIÊN IT',
+      sub: 'Đại lộ ngọc 2500px — lò luyện đan thuật toán, trận độ kiếp server, Tiểu Linh Hồ và bái kiến Chưởng Môn',
+      prog: '☯️ Cảnh giới: ' + wmXxRealm(), img: IMG.xianxiaBg, tint: '#10b981' }
   ];
+}
+function wmXxRealm() {
+  try {
+    const X = window.XIANXIA;
+    if (X && typeof X.realm === 'function') return X.realm();
+  } catch (e) {}
+  return 'Luyện Khí';
 }
 /* Chỉ Khu 3 có điều kiện; hai khu đầu luôn đi được. */
 function wmLock(spot) {
@@ -5501,7 +5514,7 @@ function renderWorldMap(body) {
   const note = document.createElement('p');
   note.style.cssText = 'margin-top:12px;font-size:10.5px;color:#8ea3c4;line-height:1.65';
   note.innerHTML = '💡 <b>Dịch chuyển nhanh</b> giữ nguyên nhân vật, trang phục, Coin, XP và tiến trình ải. ' +
-    '<b>Vuốt ← →</b> (hoặc con lăn chuột / hai mũi tên bên khung) để xem đủ 5 khu. ' +
+    '<b>Vuốt ← →</b> (hoặc con lăn chuột / hai mũi tên bên khung) để xem đủ 7 khu. ' +
     'Riêng <b style="color:#c4b5fd">KHU 3 · Căn cứ Mặt Trăng</b> cần <b>Lv.' + WM_SHIP_LV + '</b> ' +
     '<i>hoặc</i> một lần tự tay bấm <b>[E]</b> tại <b>Bãi Đáp Phi Thuyền</b> ở quảng trường Khu 1 — bay xong là Phi thuyền được ghi nhận vĩnh viễn, hết khoá.';
   body.appendChild(note);
@@ -5568,6 +5581,25 @@ function wmToHeaven() {
   window._camX = 0;
   hvUp();
 }
+/* Khu 7 giấu quest-panel/dock-tr/minimap bằng inline style y hệt Khu 6, nên rời
+   Tông Môn bằng bản đồ cũng phải trả HUD lại TRƯỚC khi khu khác kịp đọc trạng
+   thái đó — nếu không minimap biến mất vĩnh viễn (xxHudSync chỉ chịu nới HUD khi
+   S.scene !== 'XIANXIA', vì vậy đổi cảnh tạm rồi gọi). */
+function wmLeaveXianxia(id) {
+  if (S.scene !== 'XIANXIA' || id === 'XIANXIA') return;
+  try {
+    if (window.XIANXIA && typeof window.XIANXIA.hudSync === 'function') {
+      const keep = S.scene; S.scene = '';
+      window.XIANXIA.hudSync();
+      S.scene = keep;
+    }
+  } catch (e) {}
+}
+function wmToXianxia() {
+  const X = window.XIANXIA;
+  if (!X || typeof X.enter !== 'function') { showToast('☯️ Khu 7 chưa nạp xong — thử lại sau nhé.'); return; }
+  X.enter();
+}
 /* Bấm thẻ trên bản đồ: kiểm điều kiện, đóng modal rồi đặt nhân vật vào khu.
    Lên Mặt Trăng đi qua luLaunch để còn xem đoạn phim phóng 2 giây. */
 function wmGo(id) {
@@ -5581,11 +5613,12 @@ function wmGo(id) {
     return;
   }
   closeWorldMap();
-  wmLeaveInpeace(); wmLeaveHell(id);
+  wmLeaveInpeace(); wmLeaveHell(id); wmLeaveXianxia(id);
   if (id === 'LUNAR_BASE') { shipUnlock(); luLaunch(); return; }
   if (id === 'INPEACE') { wmToInpeace(); return; }
   if (id === 'HELL') { wmToHell(); return; }
   if (id === 'HEAVEN') { wmToHeaven(); return; }
+  if (id === 'XIANXIA') { wmToXianxia(); return; }
   if (id === 'STREET') wmToStreet(); else wmToWorld();
 }
 

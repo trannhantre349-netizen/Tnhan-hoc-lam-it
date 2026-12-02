@@ -1,9 +1,9 @@
 /* ============================================================
    js/weather-noel.js — V50 HỆ THỐNG THỜI TIẾT CHUYÊN SÂU
    ------------------------------------------------------------
-   File ADD-ONLY: toàn bộ logic 4 chế độ thời tiết (Nắng · Mưa rào ·
-   Mưa Code Matrix · Tuyết Giáng Sinh) nằm ở đây, chỉ móc vào các hàm cũ
-   bằng khuôn `const _old = fn; fn = function(){...}`. engine.js không
+   File ADD-ONLY: toàn bộ logic 5 chế độ thời tiết (Nắng · Mưa rào ·
+   Mưa Code Matrix · Tuyết Giáng Sinh · Linh Khí Tu Tiên) nằm ở đây, chỉ móc vào
+   các hàm cũ bằng khuôn `const _old = fn; fn = function(){...}`. engine.js không
    phải sửa một dòng nào.
 
    Vì sao tuyết/mái nhà lại cần SỐ ĐO, không cần đoán:
@@ -65,15 +65,26 @@
    y+16). Riêng cốc ca cao (cột 2) và đèn lồng (cột 3) vẽ THÊM quầng sáng vàng
    ấm alpha ~0.18 lấy từ wxGlowImg() bake một lần + 3 làn khói ấm li ti bay lên
    theo pha thời gian (không cấp phát hạt, không gradient mỗi frame).
+
+   V61 CHẾ ĐỘ THỨ 5 ☯️ LINH KHÍ TU TIÊN (§4h + bảng WX_*): hoa đào rơi lắc theo
+   gió mượn luôn 108 hạt của WX.flakes, linh khí BẮC LÊN mượn WX.motes (đảo chiều
+   bụi nắng, nhanh ~4 lần), mỗi bước chân in một vòng gợn ngọc trong WX.ripples.
+   Hai trạm Lò Luyện Đan + Trận Pháp của Khu 7 đặt ở Khu 1/Phố Ngoài bằng
+   IMG.xianxiaNpcs — sheet 4 cột 300x290 khác lưới đôi 272x280 của V55 nên có
+   WX_WGEO riêng cho wxWProps cắt ô. NPC cầm 4 pháp bảo (IMG.npcXianxiaItems).
+   Nhạc: WX_BGM.xianxia dùng ĐÚNG file xianxia_bgm.mp3 của js/xianxia.js, còn
+   wxBgmSceneYield() bảo module đứng ngoài Khu 5/6/7 → bước qua cổng tông môn là
+   quyền phát đổi chủ, không bao giờ có hai nguồn cùng đọc một bài.
    ============================================================ */
 
 /* ---------- 1. TRẠNG THÁI ---------- */
-const WX_MODES = ['sun', 'rain', 'matrix', 'snow'];
+const WX_MODES = ['sun', 'rain', 'matrix', 'snow', 'xianxia'];
 const WX_META = {
   sun: { ic: '☀️', lb: 'Nắng đẹp' },
   rain: { ic: '🌧️', lb: 'Mưa rào' },
   matrix: { ic: '💻', lb: 'Mưa Code Matrix' },
-  snow: { ic: '❄️', lb: 'Tuyết Giáng Sinh' }
+  snow: { ic: '❄️', lb: 'Tuyết Giáng Sinh' },
+  xianxia: { ic: '☯️', lb: 'Linh Khí Tu Tiên' }
 };
 /* cover = LƯỢNG TUYẾT ĐÓNG (0.15 lúc vừa rơi -> 1.0 sau ~15s, tan về 0
    sau ~8 giây khi chuyển sang Nắng/Mưa). Đây là con số duy nhất điều khiển
@@ -87,6 +98,7 @@ const WX = {
   walkX: 0, walkY: 0, breathT: 0, litT: 0,
   rainCover: 0, matrixCover: 0,
   rfar: [], motes: [], kick: [], gprint: [], ghost: [], hits: [], pulses: [],
+  ripples: [],
   pudW: null, roofW: null, roofS: null, trace: null,
   bolt: null, flash: 0, nextBolt: 9, scan: -1, scanT: 7,
   sparkT: 0, birdT: 4, gustT: 8, blipT: 3, walkGX: 0, walkGY: 0
@@ -155,9 +167,27 @@ const WX_WPROP = {
   matrix: {
     WORLD: [[600, 366, 0, 92], [640, 396, 1, 84]],
     STREET: [[1560, 330, 0, 100], [1608, 344, 1, 90]]
+  },
+  /* V61 ☯️: hai trạm của Khu 7 (cột 2 = Lò Luyện Đan, cột 3 = Trận Pháp Ngự
+     Kiếm) dựng ở Khu 1 + Phố Ngoài. Khu 1: lò chân 428 đứng trong lòng quảng
+     trường ngay dưới Đài Phun Nước (x408..552/y258..354) nên nét 93px chỉ chạm
+     10px mép dưới đài — đồ vẽ sau nên trông như đặt TRƯỚC đài, không lỗi;
+     box NOC_SOC bắt đầu x570 nên lò (x405..498) không đứng trong tường vô hình
+     nào. Trận chân 470 nét 84px → x613..697, dừng sát trước ISP x700 và dưới
+     chân cổng Khu 7 của xianxia.js (600,385, cao 150 → tới y385 trong khi đỉnh
+     sprite trận là y394). Phố Ngoài reuse khe vỉa hè 1560/1608 đã nghiệm thu
+     ở 💻 V55 (thềm trống trước Công Trình, không che quầy hàng hay NPC Quán Net). */
+  xianxia: {
+    WORLD: [[452, 428, 2, 84], [655, 470, 3, 76]],
+    STREET: [[1560, 330, 2, 88], [1608, 344, 3, 80]]
   }
 };
-const WX_IMG = { sun: 'wSunnyProps', rain: 'wRainProps', matrix: 'wMatrixProps' };
+/* Khổ ô baked KHÁC nhau theo sheet: ba sheet V55 là 1 hàng x 2 cột 272x280
+   (nét 260, đáy 272), sheet trạm Khu 7 là 1 hàng x 4 cột 300x290 (nét 270,
+   đáy 286 — tools/bake-hell.cjs). WX_WGEO cho chế độ vượt lưới mặc định,
+   wxWProps lấy COLS để cắt ô thay vì chia đôi. */
+const WX_WGEO = { xianxia: { COLS: 4, CW: 300, CH: 290, FOOT: 286 / 290, INK: 270 } };
+const WX_IMG = { sun: 'wSunnyProps', rain: 'wRainProps', matrix: 'wMatrixProps', xianxia: 'xianxiaNpcs' };
 
 /* MỌI gradient phải bake một lần rồi drawImage (đạo luật hiệu năng V54): iPhone
    13 không chịu nổi createRadialGradient mỗi frame ×40 hạt. WXC giữ canvas theo
@@ -277,7 +307,7 @@ function wxSeed() {
     /* z = tầng: 0 xa (chữ nhỏ, chậm, nhạt) · 1 gần (to, nhanh, sáng) */
     WX.cols.push({ x: i, y: rnd() * -40, sp: 3.2 + rnd() * 5.2, n: 7 + ((rnd() * 6) | 0),
                    s: (rnd() * 94) | 0, z: i % 2, tok: (rnd() * 5) | 0 });
-  WX.splashes = []; WX.prints = []; WX.breath = [];
+  WX.splashes = []; WX.prints = []; WX.breath = []; WX.ripples = [];
   /* V55 — lớp xa của mưa (mỏng, chậm, nhạt: chiều sâu trời) */
   WX.rfar = [];
   for (let i = 0; i < 70; i++)
@@ -416,6 +446,35 @@ function wxStep(dt) {
     WX.gustT -= dt;
     if (WX.gustT <= 0) { WX.gustT = 9 + Math.random() * 10; wxGust(); }
   }
+  /* V61 ☯️ LINH KHÍ TU TIÊN: cánh đào RƠI CHẬM + LẮC MẠNH hơn tuyết (cánh hoa
+     nhẹ, bay ngang chứ không rơi thẳng), linh khí là đúng mảng bụi nắng nhưng
+     đảo thành tia BẮC lên nhanh gấp ~4 lần, và mỗi bước chân in một vòng gợn. */
+  if (m === 'xianxia') {
+    const wind = .55 + Math.sin(WX.t * .29) * .5;
+    WX.flakes.forEach(f => {
+      f.y += (f.sp * .5 + f.z * .16) * dt;
+      f.x += (wind * f.sw * 1.5 + Math.sin(WX.t * 1.05 + f.ph) * 1.1 * f.sw) * dt * .16;
+      f.ph += dt * 1.7;                    // pha xoay cánh hoa
+      if (f.y > 1.05) { f.y = -.05; f.x = Math.random(); }
+      if (f.x > 1.04) f.x -= 1.08; else if (f.x < -.04) f.x += 1.08;
+    });
+    WX.motes.forEach(o => {
+      o.y -= (o.sp * 4.6 + .02) * dt;
+      o.x += Math.sin(WX.t * .7 + o.ph) * o.sw * dt * .07;
+      if (o.y < -.06) { o.y = 1.06; o.x = Math.random(); }
+      if (o.x > 1.06) o.x -= 1.12; else if (o.x < -.06) o.x += 1.12;
+    });
+    if (S.p.moving) {
+      const fx = S.p.x + 10 + (S.scene === 'STREET' ? (window._camX || 0) : 0), fy = S.p.y + 30;
+      if (Math.hypot(fx - WX.walkGX, fy - WX.walkGY) > 14) {
+        WX.walkGX = fx; WX.walkGY = fy;
+        WX.ripples.push({ x: fx, y: fy, age: 0 });
+        if (WX.ripples.length > 22) WX.ripples.shift();
+      }
+    }
+  } else if (WX.ripples.length) {
+    WX.ripples.length = 0;
+  }
   if (m !== 'rain' && (WX.bolt || WX.flash)) { WX.bolt = null; WX.flash = 0; }
   wxAmbience(dt);
   WX.breath.forEach(b => { b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += 7 * dt; b.vy *= .96; });
@@ -426,6 +485,8 @@ function wxStep(dt) {
   WX.gprint = WX.gprint.filter(p => p.age < 1.8);
   WX.ghost.forEach(p => { p.age += dt; });
   WX.ghost = WX.ghost.filter(p => p.age < .5);
+  WX.ripples.forEach(p => { p.age += dt; });
+  WX.ripples = WX.ripples.filter(p => p.age < 1.15);
 }
 
 /* ---------- 4. VẼ ---------- */
@@ -1139,7 +1200,7 @@ function cvSmoothSafe() {
   if (typeof cvSmooth === 'function') { try { cvSmooth(); } catch (e) {} }
 }
 
-/* ---------- 4d. V55: ĐỒ THEO CHẾ ĐỘ (IMG.wSunnyProps / wRainProps / wMatrixProps) ---------- */
+/* ---------- 4d. V55+V61: ĐỒ THEO CHẾ ĐỘ (IMG.wSunnyProps / wRainProps / wMatrixProps / xianxiaNpcs) ---------- */
 function wxWProps(W0, W1) {
   const m = S.weather, tbl = WX_WPROP[m];
   if (!tbl) return;
@@ -1147,12 +1208,14 @@ function wxWProps(W0, W1) {
   if (!spots) return;
   const img = (typeof IMG !== 'undefined') ? IMG[WX_IMG[m]] : null;
   if (!img || !img.width) return;
-  const cw0 = img.width / 2, ch0 = img.height;
+  /* Lưới ô theo TỪNG sheet: ba sheet V55 chia đôi, sheet trạm Khu 7 4 cột. */
+  const G = WX_WGEO[m] || WX_WPROP;
+  const cw0 = img.width / (G.COLS || 2), ch0 = img.height;
   const T = WX.t;
   spots.forEach(([gx, gy, cell, H]) => {
     if (gx < W0 - 190 || gx > W1 + 190) return;
-    const k = H / WX_WPROP.INK, cw = WX_WPROP.CW * k, chh = WX_WPROP.CH * k;
-    let dx = gx - cw / 2, dy = gy - chh * WX_WPROP.FOOT;
+    const k = H / G.INK, cw = G.CW * k, chh = G.CH * k;
+    let dx = gx - cw / 2, dy = gy - chh * G.FOOT;
     if (m === 'matrix' && cell === 1) dy += Math.sin(T * 1.25) * 3;   // khối lượng tử nhấp nhô
     /* vệt ướt/quầng sáng DƯỚI đồ (vẽ trước sprite để không che nét) */
     if (m === 'rain') {
@@ -1161,6 +1224,23 @@ function wxWProps(W0, W1) {
     } else {
       ctx.fillStyle = 'rgba(24,40,30,' + (m === 'matrix' ? .3 : .17) + ')';
       ctx.beginPath(); ctx.ellipse(gx, gy + 2, cw * .38, 5, 0, 0, 6.283); ctx.fill();
+    }
+    /* ☯️: vòng trận hà đồ xoay dưới chân + quầng ngọc bích lan lên thân đồ */
+    if (m === 'xianxia') {
+      const gl = wxGlowImg(cell === 2 ? '250,204,21' : '45,212,191');
+      const r = cw * .78 + Math.sin(T * 1.3 + cell) * 4;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .22;
+      ctx.drawImage(gl, gx - r, gy - r * .62, r * 2, r * 1.24);
+      ctx.globalAlpha = 1; ctx.restore();
+      ctx.strokeStyle = 'rgba(153,246,228,' + (.16 + .1 * Math.sin(T * 1.7)) + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(gx, gy + 1, cw * .46, cw * .15, 0, 0, 6.283); ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = T * .5 + i * 1.047;
+        ctx.beginPath();
+        ctx.arc(gx + Math.cos(a) * cw * .46, gy + 1 + Math.sin(a) * cw * .15, 1.5, 0, 6.283);
+        ctx.fillStyle = 'rgba(226,255,246,.5)'; ctx.fill();
+      }
     }
     if (m === 'sun' && cell === 1) {                       // trụ năng lượng hấp haul sáng
       const gl = wxGlowImg('255,214,120'), r = 34 + Math.sin(T * 1.1) * 3;
@@ -1220,6 +1300,18 @@ function wxWProps(W0, W1) {
         const x = gx - cw * .2 + i * cw * .2, y = dy + chh * .5 + ph * (chh * .45);
         ctx.globalAlpha = (1 - ph) * .5;
         ctx.drawImage(gl, x - 3, y - 3, 6, 6);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (m === 'xianxia') {                    // làn linh khí bốc lên từ lò/trận
+      const gl = wxGlowImg(cell === 2 ? '253,224,71' : '94,234,212');
+      for (let i = 0; i < 4; i++) {
+        const ph = ((T * .42 + i * .25 + cell * .4) % 1);
+        const x = gx + Math.sin(ph * 5.1 + i * 1.9) * cw * .22;
+        const y = dy + chh * .62 - ph * chh * .95;
+        const r = 3 + ph * 11, a = Math.sin(ph * Math.PI) * .3;
+        if (a <= .01) continue;
+        ctx.globalAlpha = a; ctx.drawImage(gl, x - r, y - r, r * 2, r * 2);
       }
       ctx.globalAlpha = 1;
     }
@@ -1386,8 +1478,47 @@ function wxMatrix(VW, camX) {
   ctx.fillStyle = 'rgba(0,255,140,0.05)'; ctx.fillRect(0, 0, VW, 600);
   ctx.textAlign = 'left';
 }
-/* Bảng điểm đặt đồ theo chế độ hiện hành: tuyết dùng WX_SPOT (V50), ba chế độ
-   V55 dùng WX_WPROP. Cùng một hàm để wxPropsFront không phải biết ai đang bật. */
+/* ---------- 4h. V61: ☯️ LINH KHÍ TU TIÊN ---------- */
+/* Cánh đào + linh khí vẽ theo SCREEN (không cần biết camera), còn vòng gợn chân
+   ở HỆ WORLD nên phải nằm trong translate(-camX) — y khuôn tầng vũng nước 💧.
+   108 cánh mỗi khung bằng đúng số bông tuyết ❄️ V50 đã đo 60fps, ellipse() nhận
+   luôn tham số xoay nên khỏi save/rotate/restore từng hạt. */
+function wxXianxia(VW, camX) {
+  const sc = S.scene;
+  const W0 = sc === 'STREET' ? camX - 60 : -60, W1 = sc === 'STREET' ? camX + VW + 60 : VW + 60;
+  if (sc === 'WORLD' || sc === 'STREET') {
+    ctx.save();
+    if (sc === 'STREET') ctx.translate(-camX, 0);
+    WX.ripples.forEach(p => {
+      const t = p.age / 1.15, a = (1 - t) * (1 - t), r = 5 + t * 27;
+      ctx.strokeStyle = 'rgba(153,246,228,' + (a * .5).toFixed(3) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * .34, 0, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = 'rgba(253,224,71,' + (a * .3).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r * .55, r * .19, 0, 0, 6.283); ctx.stroke();
+    });
+    wxWProps(W0, W1);
+    ctx.restore();
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gj = wxGlowImg('94,234,212'), gd = wxGlowImg('253,224,71');
+  WX.motes.forEach(o => {
+    const x = o.x * VW, y = o.y * 600, tw = .5 + .5 * Math.sin(WX.t * 1.9 + o.ph);
+    const r = o.r * 3.8;
+    ctx.globalAlpha = Math.min(.32, o.a * tw * .5);
+    ctx.drawImage(o.warm > .74 ? gd : gj, x - r, y - r, r * 2, r * 2);
+  });
+  ctx.globalAlpha = 1; ctx.restore();
+  for (let i = 0; i < WX.flakes.length; i++) {
+    const f = WX.flakes[i], x = f.x * VW, y = f.y * 600, rr = f.r * 1.6;
+    ctx.fillStyle = 'rgba(' + (f.z === 2 ? '251,146,193' : f.z === 1 ? '255,190,216' : '255,216,234') +
+                    ',' + (f.a * .82).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(x, y, rr, rr * .42, f.ph, 0, 6.283); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(196,246,228,0.05)'; ctx.fillRect(0, 0, VW, 600);
+}
+/* Bảng điểm đặt đồ theo chế độ hiện hành: tuyết dùng WX_SPOT (V50), bốn chế độ
+   V55+V61 dùng WX_WPROP. Cùng một hàm để wxPropsFront không phải biết ai đang bật. */
 function wxSpots() {
   const m = S.weather;
   if (m === 'snow') return WX_SPOT[S.scene];
@@ -1396,6 +1527,10 @@ function wxSpots() {
 }
 function wxAfterRender() {
   const m = S.weather;
+  /* Khu 7 đã tự có hoa đào + linh khí + quầng trận của riêng nó (XX_FX trong
+     js/xianxia.js). Phủ thêm lớp thời tiết thành phố lên tông môn là hai đám
+     hạt cắt chéo nhau — cùng lý do Khu 5/Khu 6 đứng ngoài. */
+  if (S.scene === 'XIANXIA') return;
   const VW = (typeof vsLogicalW === 'function' ? vsLogicalW() : 960);
   const KX = (typeof vsKx === 'function' ? vsKx() : 1);
   const camX = window._camX || 0;
@@ -1416,6 +1551,10 @@ function wxAfterRender() {
     else if (S.scene === 'STREET') wxPropsFront(camX);
   } else if (m === 'matrix') {
     wxMatrix(VW, camX);
+    if (S.scene === 'WORLD') wxPropsFront();
+    else if (S.scene === 'STREET') wxPropsFront(camX);
+  } else if (m === 'xianxia') {
+    wxXianxia(VW, camX);
     if (S.scene === 'WORLD') wxPropsFront();
     else if (S.scene === 'STREET') wxPropsFront(camX);
   } else if (S.scene === 'WORLD') { wxSnowWorld(VW); wxPropsFront(); }
@@ -1687,7 +1826,11 @@ const WX_HOLD = {
   matrix: { img: 'npcMatrixItems', cols: 3 },
   /* V59: sheet Noel cùng khuôn ô 112x104 / nét cao 96 neo đáy dòng 102 nên
      toàn bộ công thức ghim bàn tay dưới đây dùng chung, không cần nhánh riêng. */
-  snow: { img: 'npcXmasItems', cols: 4 }
+  snow: { img: 'npcXmasItems', cols: 4 },
+  /* V61: 4 pháp bảo (phi kiếm mini · hồ lô · phất trần · quạt lông) bake đúng
+     ô 112x104 / nét 96 neo đáy 102 như ba sheet trước → dùng chung wxHoldDraw,
+     chỉ cao hơn một chút vì kiếm và quạt cần thấy rõ trên tay NPC. */
+  xianxia: { img: 'npcXianxiaItems', cols: 4 }
 };
 const WX_HOLD_BOT = 101;      // hàng ĐÁY nét trong ô bake (luôn cố định)
 const WX_UMB_CAN = 55;        // hàng đáy TÁN dù → 46 hàng cán + móc câu
@@ -1723,11 +1866,12 @@ function wxHoldStyle(r, m) {
     const span = 26 + f * 3.5;
     o = { idx: h % H.cols, cols: H.cols, s: span / (WX_HOLD_BOT - WX_UMB_CAN), off: 6 + g * 2, gy: 14 };
   } else {
-    /* Noel (V59) cao hiển thị 17-21px, nắng/matrix (V58) 16-20px. ô bake cao
-       đúng 96 hàng nét → s = dh/96 là hệ số co duy nhất, dh cũng dùng lại cho
-       bán kính quầng sáng/khói bên dưới nên mọi kích thước phụ theo món đồ. */
+    /* Noel (V59) cao hiển thị 17-21px, nắng/matrix (V58) 16-20px, pháp bảo ☯️
+       (V61) 19-24px vì kiếm ngắn và quạt lông mà nhỏ hơn nữa thì thành đốm.
+       ô bake cao đúng 96 hàng nét → s = dh/96 là hệ số co duy nhất, dh cũng dùng
+       lại cho bán kính quầng sáng/khói bên dưới nên mọi kích thước phụ theo món đồ. */
     const idx = h % H.cols;
-    const dh = (m === 'snow' ? 17 : 16) + f * 4;
+    const dh = (m === 'xianxia' ? 19 : m === 'snow' ? 17 : 16) + f * (m === 'xianxia' ? 5 : 4);
     o = { idx: idx, cols: H.cols, s: dh / 96, dh: dh, off: 7 + g * 2, gy: 16,
           warm: m === 'snow' && (idx === 1 || idx === 2),
           steam: m === 'snow' && idx === 1,
@@ -1804,8 +1948,19 @@ function wxHoldDraw(x, y, r) {
 const WX_BGM = {
   snow: { url: 'assets/sfx/xmas_bgm.mp3', vol: .45, duck: .11 },
   rain: { url: 'assets/sfx/rain_bgm.mp3', vol: .50, duck: .125 },
-  matrix: { url: 'assets/sfx/matrix_bgm.mp3', vol: .48, duck: .12 }
+  matrix: { url: 'assets/sfx/matrix_bgm.mp3', vol: .48, duck: .12 },
+  /* V61 ☯️: ĐÚNG cùng file với nhạc Khu 7. Trong thành phố thì module này phát;
+     bước qua cổng vào tông môn thì wxBgmSceneYield() nhường hẳn quyền phát cho
+     js/xianxia.js — hai nguồn đọc cùng một bài là thành hai lớp vang. */
+  xianxia: { url: 'assets/sfx/xianxia_bgm.mp3', vol: .46, duck: .11 }
 };
+/* Cảnh nào đã có nhạc riêng thì thời tiết phải đứng ngoài: Khu 5 (đàn + chuông),
+   Khu 6 (hell_bgm), Khu 7 (xianxia_bgm). Ba wrapper nhạc nối tiếp nhau
+   (hell → xianxia → weather) nên chỉ cần module ngoài cùng NHƯỜNG là chuỗi
+   trong nước tự lo được bản nhạc của khu. */
+function wxBgmSceneYield() {
+  return S.scene === 'INPEACE' || S.scene === 'HELL' || S.scene === 'XIANXIA';
+}
 /* Track đang được phép phát (key của WX_BGM) hoặc null = sân khấu cho bgm.mp3. */
 let WX_MUSIC = null;
 function wxBgmTrk(m) {
@@ -1915,13 +2070,12 @@ function wxBgmSync(m) {
   t.want = want;
   try { t.gain.gain.setTargetAtTime(want, a.currentTime, want === t.vol ? .75 : .18); } catch (e) {}
 }
-/* Một đường duy nhất canh theo S.scene + S.weather: vào/ra Khu 5-6 nhường hẳn
-   (hai khu đó có wrapper nhạc riêng), đổi chế độ thời tiết thì tắt bài cũ rồi
-   bật bài mới — sang Nắng là không bài nào, bgm.mp3 tự quay lại. */
+/* Một đường duy nhất canh theo S.scene + S.weather: vào/ra khu có nhạc riêng thì
+   nhường hẳn (Khu 5-6-7 tự giữ quyền chọn nhạc), đổi chế độ thời tiết thì tắt bài
+   cũ rồi bật bài mới — sang Nắng là không bài nào, bgm.mp3 tự quay lại. */
 function wxBgmStep() {
   try {
-    const sc = S.scene;
-    const want = (sc !== 'INPEACE' && sc !== 'HELL') ? wxBgmPick() : null;
+    const want = wxBgmSceneYield() ? null : wxBgmPick();
     if (want !== WX_MUSIC) {
       if (WX_MUSIC) wxBgmStop(WX_MUSIC);
       WX_MUSIC = want;
@@ -1933,7 +2087,7 @@ function wxBgmStep() {
 /* Chỉ cho nút unlock: wxBgmStep chạy mỗi frame nhưng trước thao tác thật thì
    AudioContext còn suspended, nên bật sớm cũng vô ích. */
 function wxBgmArm() {
-  if (S.scene === 'INPEACE' || S.scene === 'HELL') return;
+  if (wxBgmSceneYield()) return;
   const m = wxBgmPick();
   if (!m) return;
   WX_MUSIC = m;
@@ -1952,12 +2106,12 @@ function wxBgmArm() {
    của sfx.js.
    Điều kiện NHƯỜNG (gọi hàm gốc):
      · Nắng đẹp / chế độ không có bài riêng → trả lại bản nhạc thành phố.
-     · INPEACE / HELL        → nhạc thời tiết vốn đã tắt ở hai khu này
-       (wxBgmStep) và wrapper của Khu 5/Khu 6 đang giữ quyền chọn nhạc cho khu;
-       wrapper của module này nạp CUỐI nên đứng ngoài cùng, phải nhường lại. */
+     · INPEACE / HELL / XIANXIA → nhạc thời tiết vốn đã tắt ở ba khu này
+       (wxBgmStep) và wrapper của Khu 5/Khu 6/Khu 7 đang giữ quyền chọn nhạc cho
+       khu; wrapper của module này nạp CUỐI nên đứng ngoài cùng, phải nhường lại. */
 const _wxOldDuck = sfxBgmDuck;
 sfxBgmDuck = function () {
-  if (!wxBgmPick() || S.scene === 'INPEACE' || S.scene === 'HELL') {
+  if (!wxBgmPick() || wxBgmSceneYield()) {
     _wxOldDuck.apply(this, arguments); return;
   }
   try {
@@ -2000,8 +2154,15 @@ function wxSet(m) {
      .08 rồi tích lên ~12s); tia sét và bụi nắng dọn ngay để không sót hình. */
   if (m !== 'rain') { WX.bolt = null; WX.flash = 0; WX.hits.length = 0; WX.kick.length = 0; }
   if (m !== 'matrix') { WX.gprint.length = 0; WX.ghost.length = 0; WX.scan = -1; }
+  if (m !== 'xianxia') WX.ripples.length = 0;
   if (m === 'rain') { WX.nextBolt = 5 + Math.random() * 5; WX.birdT = 99; WX.gustT = 99; }
   if (m === 'sun') { WX.birdT = 3 + Math.random() * 4; WX.gustT = 5 + Math.random() * 5; }
+  /* ☯️: linh khí cần thấy ngay nên đưa bụi nắng xuống nửa dưới màn hình (tia
+     Bắc lên từ đất), đồng thời ngắt tiếng chim/gió của Nắng đang chờ lịch. */
+  if (m === 'xianxia') {
+    WX.motes.forEach(o => { if (o.y < .55) o.y += .55; });
+    WX.birdT = 99; WX.gustT = 99;
+  }
   /* V56: gọi wxBgmStep NGAY tại đây chứ không chờ frame — bảng chọn thời tiết
      nằm trong modal Cài đặt mà engine pause update() khi mở hộp, nên nếu chỉ
      dựa vào vòng lặp thì đổi Mưa↔Matrix giữa hai lần đóng modal sẽ không bật
@@ -2014,7 +2175,8 @@ function wxSet(m) {
   wxPersist();
   wxBuildPicker();
 }
-/* 4 nút trong menu Cài đặt (#wx-pick do index.html khai báo). */
+/* 5 nút trong menu Cài đặt (#wx-pick do index.html khai báo, tự dựng theo
+   WX_MODES nên thêm chế độ là thêm nút, không phải sửa HTML). */
 function wxBuildPicker() {
   const box = document.getElementById('wx-pick');
   if (!box) return;
@@ -2028,7 +2190,7 @@ function wxBuildPicker() {
       box.appendChild(b);
     });
     const hr = document.createElement('span');
-    hr.textContent = 'Tuyết dày ~15s · vũng nước & mạch sáng tích ~12s, tan ~9s';
+    hr.textContent = 'Tuyết dày ~15s · vũng nước & mạch sáng tích ~12s, tan ~9s · ☯️ hoa đào + linh khí';
     hr.style.cssText = 'font-size:9px;color:#5b7fa6;font-weight:700;padding:2px 2px 0';
     box.appendChild(hr);
   }
@@ -2039,7 +2201,7 @@ function wxBuildPicker() {
     b.style.fontWeight = on ? '900' : '800';
   });
 }
-/* Badge thời tiết trên minimap: bấm là quay vòng 4 chế độ. */
+/* Badge thời tiết trên minimap: bấm là quay vòng 5 chế độ. */
 weatherIcon = function () { return (WX_META[S.weather] || WX_META.sun).ic; };
 toggleWeather = function () {
   const i = WX_MODES.indexOf(S.weather);
@@ -2124,8 +2286,8 @@ wxSeed = function () {
 
 /* ---------- 8. KHỞI ĐỘNG ---------- */
 (function wxBoot() {
-  /* save cũ có thể mang 'night' (chế độ đêm của engine) — V50 chỉ còn 4 chế
-     độ nên đưa về nắng; engine vẫn giữ nguyên code night cho an toàn. */
+  /* save cũ có thể mang 'night' (chế độ đêm của engine) — danh sách WX_MODES
+     không có nên đưa về nắng; engine vẫn giữ nguyên code night cho an toàn. */
   try {
     let m = null;
     try {

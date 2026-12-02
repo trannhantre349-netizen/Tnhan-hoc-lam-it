@@ -336,36 +336,51 @@ async function bakeFlat(srcRel, outRel, pocketMin) {
    để sừng / đuôi / vũ khí rời khỏi thân không bị bỏ lại ngoài ô.
    hell.js phải biết kích thước NÉT của từng ô để co về chiều cao mong muốn
    mà không lệch chân, nên hàm này in bảng "cN nét WxH" — chép vào HL_JINK. */
-async function bakeCells(srcRel, outRel, xbands, CW, CH, foot, fitH) {
+/* ybands (V61): cắt theo NHIỀU HÀNG. Mặc định = cả ảnh (1 hàng) nên 6 lệnh gọi
+   cũ không đổi một pixel. Với xianxia_players_sheet thì BẮT BUỘC phải truyền:
+   hai hàng người đứng sát nhau tới mức dải cột đo theo cả ảnh bị dính thành
+   3 cụm 496-242-487px (tmp/v61-band.cjs), còn đo riêng từng hàng ra đúng 5 cụm
+   sạch, khe hẹp nhất 11px — nên mỗi hàng có bộ xbands riêng. */
+async function bakeCells(srcRel, outRel, xbands, CW, CH, foot, fitH, ybands) {
   const src = path.join(ROOT, srcRel), out = path.join(ROOT, outRel);
   const im = await readRGBA(src);
   const W = im.w, H = im.h;
-  const png = new PNG({ width: CW * xbands.length, height: CH });
+  const rows = ybands || [[0, H - 1]];
+  /* xbands có thể là lưới [[x0,x1],...] dùng chung mọi hàng (6 lệnh gọi cũ)
+     hoặc MẢNG THEO HÀNG [[[..],[..]], [[..],[..]]] — phân biệt bằng phần tử
+     đầu của dải đầu tiên, không phân biệt bằng độ dài mảng. */
+  const perRow = Array.isArray(xbands[0][0]);
+  const cols = perRow ? xbands[0].length : xbands.length;
+  const png = new PNG({ width: CW * cols, height: CH * rows.length });
   const lines = [];
-  for (let c = 0; c < xbands.length; c++) {
-    const x0 = xbands[c][0], cw = xbands[c][1] - x0 + 1;
-    const cut = cutCell(im, x0, 0, cw, H);
-    let bx0 = cw, bx1 = -1, by0 = H, by1 = -1, n = 0;
-    for (let y = 0; y < H; y++) for (let x = 0; x < cw; x++) {
-      if (cut.bg[y * cw + x]) continue;
-      n++;
-      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
-      if (y < by0) by0 = y; if (y > by1) by1 = y;
+  for (let r = 0; r < rows.length; r++) {
+    const bands = perRow ? xbands[r] : xbands;
+    const y0 = rows[r][0], ch = rows[r][1] - y0 + 1;
+    for (let c = 0; c < bands.length; c++) {
+      const x0 = bands[c][0], cw = bands[c][1] - x0 + 1;
+      const cut = cutCell(im, x0, y0, cw, ch);
+      let bx0 = cw, bx1 = -1, by0 = ch, by1 = -1, n = 0;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        if (cut.bg[y * cw + x]) continue;
+        n++;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y; if (y > by1) by1 = y;
+      }
+      if (!n) { console.error('  Ô r' + r + 'c' + c + ' trắng toàn bộ — sai dải cột?'); process.exit(1); }
+      const lay = makeLayer(im, x0, y0, cw, ch, cut);
+      /* fitH (V55): co nét về chiều cao đó TRƯỚC KHI ghi, dùng cho các sheet mà
+         nét cao gần bằng cả ảnh nguồn (3 sheet thời tiết: mực 511-641px trong ảnh
+         768px) — nếu không thì ô ra phải cao 680px, tốn bộ nhớ đệm vô ích.
+         Bỏ trống (=0) thì giữ nguyên tỉ lệ gốc như hell_job_npcs. */
+      const g = blitCell(png, c * CW, r * CH, CW, CH, foot, lay, cw, ch, { bx0, by0, bx1, by1 }, fitH || 0);
+      lines.push('  ' + (rows.length > 1 ? 'r' + r + 'c' + c : 'c' + c) + ' nét ' + g.dw + 'x' + g.dh +
+        '  (nguồn ' + (bx1 - bx0 + 1) + 'x' + (by1 - by0 + 1) + ' @' + (x0 + bx0) + ',' + (y0 + by0) + ') px=' + n);
     }
-    if (!n) { console.error('  Ô ' + c + ' trắng toàn bộ — sai dải cột?'); process.exit(1); }
-    const lay = makeLayer(im, x0, 0, cw, H, cut);
-    /* fitH (V55): co nét về chiều cao đó TRƯỚC KHI ghi, dùng cho các sheet mà
-       nét cao gần bằng cả ảnh nguồn (3 sheet thời tiết: mực 511-641px trong ảnh
-       768px) — nếu không thì ô ra phải cao 680px, tốn bộ nhớ đệm vô ích.
-       Bỏ trống (=0) thì giữ nguyên tỉ lệ gốc như hell_job_npcs. */
-    const g = blitCell(png, c * CW, 0, CW, CH, foot, lay, cw, H, { bx0, by0, bx1, by1 }, fitH || 0);
-    lines.push('  c' + c + ' nét ' + g.dw + 'x' + g.dh + '  (nguồn ' + (bx1 - bx0 + 1) + 'x' +
-      (by1 - by0 + 1) + ' @' + (x0 + bx0) + ',' + by0 + ') px=' + n);
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, PNG.sync.write(png, { deflateLevel: 9 }));
   console.log('\n' + path.basename(src) + ' ' + W + 'x' + H + ' -> ' + path.relative(ROOT, out) +
-    '  lưới đều ' + xbands.length + ' cột ô ' + CW + 'x' + CH + ' chân=' + foot);
+    '  lưới ' + cols + ' cột' + (rows.length > 1 ? ' x ' + rows.length + ' hàng' : '') + ' ô ' + CW + 'x' + CH + ' chân=' + foot);
   console.log(lines.join('\n'));
   if (DEBUG) {
     const p = path.join(ROOT, 'tmp', 'hell', path.basename(outRel).replace('.png', '_debug.png'));
@@ -476,6 +491,20 @@ async function bakeWisp(srcRel, outRel, cols, rows, CW, CH, blurR) {
   }
 }
 
+/* ---------- 7. NỀN: CHỈ ĐỔI CONTAINER WebP -> PNG ----------
+   Ảnh nền cảnh KHÔNG tẩy nền (nét kín tới tận biên) nên giữ nguyên từng
+   pixel, chỉ ghi lại để offline/PWA đọc được — tách ra thành hàm vì V61 có
+   hai ảnh nền (địa ngục + tông môn) thay vì khối code lặp. */
+async function copyAsPng(srcRel, outRel) {
+  const im = await readRGBA(path.join(ROOT, srcRel));
+  const png = new PNG({ width: im.w, height: im.h });
+  png.data = Buffer.from(im.d);
+  const out = path.join(ROOT, outRel);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, PNG.sync.write(png, { deflateLevel: 9 }));
+  console.log('\nđã ghi ' + path.relative(ROOT, outRel) + ' ' + im.w + 'x' + im.h + ' (nền, giữ nguyên)');
+}
+
 (async () => {
   /* fitH=158 đúng bằng SK_GEO.BODY của sheet người -> Quỷ cao ngang người,
      skSheetChibi() không phải đổi một con số nào. */
@@ -565,11 +594,52 @@ async function bakeWisp(srcRel, outRel, cols, rows, CW, CH, blurR) {
      khe trắng như matrix. Chiều cao nguồn 227..261px → fitH=96 đồng bộ 4 món. */
   await bakeCells('assets/img/npc_xmas_items.png', 'assets/img/baked/npc_xmas_items.png',
     [[0, 335], [336, 671], [672, 1007], [1008, 1343]], 112, 104, 102, 96);
-  const bg = await readRGBA(path.join(ROOT, 'assets/img/hell_bg.png'));
-  const bgPng = new PNG({ width: bg.w, height: bg.h });
-  bgPng.data = Buffer.from(bg.d);
-  const bgOut = path.join(ROOT, 'assets/img/baked/hell_bg.png');
-  fs.mkdirSync(path.dirname(bgOut), { recursive: true });
-  fs.writeFileSync(bgOut, PNG.sync.write(bgPng, { deflateLevel: 9 }));
-  console.log('\nđã ghi ' + path.relative(ROOT, bgOut) + ' ' + bg.w + 'x' + bg.h + ' (nền, giữ nguyên)');
+  /* V60: SHEET NPC HD (npc_chibi_hd.png — WebP lossless 1344x756, lưới 2 hàng x
+     4 cột = 8 tạo hình trên nền trắng thuần). Dùng bake() chứ không bakeCells()
+     và đúng bộ thông số của sheet Quỷ V36, vì ô PHẢI trùng khổ SK_GEO
+     (150x178, thân 158, bàn chân dòng 172): skins.js vẽ NPC bằng chính công
+     thức skSheetChibi(), chỉ khác ô nguồn.
+     Profile mực (tmp/v60-probe.cjs): mỗi ô đúng MỘT cụm đặc — bbox hợp nhất ==
+     cụm to nhất, 0% nét rời — nên biggestBlob() của bake() không cắt mất chi
+     tiết nào. Mực cao 312..336px trong hàng 378px → fitH=158 co về đúng chiều
+     cao thân người; ô rộng nhất 218px × 0.5 = 109px vẫn gọn trong ô 150. */
+  await bake('assets/img/npc_chibi_hd.png', 'assets/img/baked/npc_chibi_hd.png',
+    4, 2, 150, 178, 172, 158, 4000);
+  /* ============================================================
+     V61 — KHU 7 TÔNG MÔN TU TIÊN (4 ảnh nguồn WebP lossy 1344x756)
+     ============================================================ */
+  /* 1) 2 HÀNG x 5 CỘT người hóa thân: hàng 0 Kiếm Tu Nam, hàng 1 Tiên Nữ,
+     cột 4 = ngự phi kiếm. Ô RA PHẢI TRÚNG SK_GEO (150x178, thân 158, chân
+     dòng 172) y hệt hell_demon_sheet để skSheetChibi() chỉ đổi ảnh + hàng.
+     bakeCells chứ không bake(): biggestBlob() bỏ lại vệt linh khí và mảnh
+     kiếm rời (tmp/v61-grid.cjs đo bằng lưới đều: ô có tới 78 cụm, cụm to chỉ
+     ăn 97% nét). Dải cột phải đo RIÊNG TỪNG HÀNG (tmp/v61-band.cjs): gom cả
+     ảnh thì hai người cạnh nhau dính thành cụm 496px, còn tách hàng ra đúng
+     5 cụm sạch, khe hẹp nhất 11px. */
+  await bakeCells('assets/img/xianxia_players_sheet.png', 'assets/img/baked/xianxia_players.png',
+    [
+      [[0, 244], [245, 551], [552, 820], [821, 1026], [1027, 1343]],
+      [[0, 283], [284, 549], [550, 798], [799, 1046], [1047, 1343]]
+    ], 150, 178, 172, 158, [[0, 385], [386, 755]]);
+  /* 2) 1 HÀNG x 4 CỘT TRẠM: Tiên Ông Chưởng Môn · Tiểu Linh Hồ · Lò Luyện Đan
+     · Trận Pháp Ngự Kiếm. bakeCells vì cột 2 có 153 cụm (quả hồ lô treo rời)
+     và cột 3 là 7 thanh kiếm bay tách hẳn trận đồ — biggestBlob() chỉ giữ lại
+     ~84-91% nét. Dải cột từ tmp/v61-probe.cjs: 47..305 | 334..672 | 703..973 |
+     1016..1291 — con 2 RỘNG 339px tràn ra ngoài lưới đều 336px nên phải cắt
+     theo khe trắng chứ không chia đều. Ô 300x290, fitH 270 (rộng nhất sau co
+     336x316 -> 287px vẫn gọn trong ô). */
+  await bakeCells('assets/img/xianxia_npcs_sheet.png', 'assets/img/baked/xianxia_npcs.png',
+    [[35, 317], [322, 684], [691, 985], [1004, 1303]], 300, 290, 286, 270);
+  /* 3) 1 HÀNG x 4 CỘT PHÁP BẢO cầm tay: Phi kiếm mini · Hồ lô · Phất trần ·
+     Quạt lông vũ. Giữ đúng khuôn ô 112x104 / nét cao 96 neo đáy dòng 102 của
+     ba sheet V58 + sheet Noel V59 để weather-noel.js dùng chung một phép ghim
+     bàn tay. Dải cột 79..316 | 380..648 | 701..961 | 1037..1270; mép phải dải
+     cuối đặt ở 1274 để loại đốm nhiễu 1px tại x=1277 (kẻo bbox hợp nhất bị
+     lệch tâm 3px). */
+  await bakeCells('assets/img/npc_xianxia_items.png', 'assets/img/baked/npc_xianxia_items.png',
+    [[67, 328], [368, 660], [689, 973], [1025, 1274]], 112, 104, 102, 96);
+  /* 4) NỀN Khu 7: chỉ đổi container WebP -> PNG, KHÔNG flood-fill (biên ảnh
+     chỉ 8.7% trắng — cả khung cảnh núi-non-cầu-vồng đã kín nét). */
+  await copyAsPng('assets/img/xianxia_bg.png', 'assets/img/baked/xianxia_bg.png');
+  await copyAsPng('assets/img/hell_bg.png', 'assets/img/baked/hell_bg.png');
 })().catch(e => { console.error('LỖI: ' + e.stack); process.exit(1); });

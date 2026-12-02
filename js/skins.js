@@ -264,30 +264,134 @@ function skSheetChibi(x, y) {
      Quỷ Nữ theo giới tính đang chơi. Lưới 150x178 giống hệt sheet người nên 5 cột
      hướng, nhịp bước, bóng chân không phải sửa. Sheet chưa nạp thì vẫn mặc đồ
      thường (không mất hình); ảnh đại diện HUD/cửa hàng vẫn dùng skSheetImg cũ. */
-  const hell = (typeof S !== 'undefined' && S.scene === 'HELL') ? IMG.demonSheet : null;
-  const row = hell ? (playerGender === 'female' ? 1 : 0) : (SK_ROW[skEquipped()] || 0);
+  const scene = (typeof S !== 'undefined') ? S.scene : '';
+  /* V61: Khu 7 (và riêng chế độ thời tiết ☯️ Linh Khí) mặc đồ Kiếm Tu — hàng 0
+     Kiếm Tu Nam, hàng 1 Tiên Nữ. Cột 4 của sheet VẼ SẴN tư thế ngự phi kiếm nên
+     cứ đi bộ là thấy bay kiếm, không phải vẽ thêm gì. */
+  const xx = (scene === 'XIANXIA' || (scene !== 'HELL' && S.weather === 'xianxia'))
+    ? IMG.xianxiaSheet : null;
+  const hell = scene === 'HELL' ? IMG.demonSheet : null;
+  const costume = xx || hell;
+  const row = costume ? (playerGender === 'female' ? 1 : 0) : (SK_ROW[skEquipped()] || 0);
   const sc = SK_GEO.H / SK_GEO.BODY, dw = SK_GEO.CW * sc, dh = SK_GEO.CH * sc;
   const cx = x + 10, feet = y + 30;
   const bob = S.p.moving ? Math.abs(Math.sin(S.p.step * 0.32)) * 2.2
     : Math.sin(Date.now() / 600 + x) * 0.8;
   ctx.fillStyle = 'rgba(23,63,102,.22)';
   ctx.beginPath(); ctx.ellipse(cx, feet + 2, dw * 0.26, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+  /* Hào quang ngọc dưới chân: chỉ bật khi đang mặc đồ Tu Tiên, không phụ thuộc
+     ảnh đã tải hay chưa — nếu chờ ảnh thì khung hình đầu tiên vào khu bị hụt. */
+  if (xx) skXxAura(cx, feet + 2, dw * .3);
   ctx.save();
   ctx.translate(cx, feet - bob);
   /* cột 4 vẽ sẵn quay sang phải -> lật khi đi trái; 4 cột kia đã có bản đối xứng */
   if (col === 4 && !right) ctx.scale(-1, 1);
   try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; } catch (e) {}
-  ctx.drawImage(hell || skSheetImg(), col * SK_GEO.CW, row * SK_GEO.CH, SK_GEO.CW, SK_GEO.CH,
+  ctx.drawImage(costume || skSheetImg(), col * SK_GEO.CW, row * SK_GEO.CH, SK_GEO.CW, SK_GEO.CH,
     -dw / 2, -dh * (SK_GEO.FOOT / SK_GEO.CH), dw, dh);
   ctx.restore();
 }
 
-/* Bọc drawChibi(): sheet của giới đang chơi đã nạp -> vẽ từ sheet; mọi trường
-   hợp khác (NPC, ambient, sheet 404) đi đúng đường cũ, không đổi gì gameplay. */
+/* Quầng ngự kiếm: hai ellipse cộng màu (lighter) thay vì gradient mỗi khung —
+   drawChibi chạy cả chục lần/frame nên radialGradient mới là thủ phạm làm tụt
+   FPS (bài học Khu 4: glow phải là sprite cache, không phải gradient sống). */
+function skXxAura(cx, feet, rw) {
+  const t = Date.now() / 1000, pulse = .84 + .16 * Math.sin(t * 2.4);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = .30 * pulse;
+  ctx.fillStyle = '#2dd4bf';
+  ctx.beginPath(); ctx.ellipse(cx, feet, rw * 1.5, rw * .52, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = .22 * pulse;
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath(); ctx.ellipse(cx, feet, rw * 1.0, rw * .34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/* ============================================================
+   7b. NPC HD — SHEET 8 TẠO HÌNH THAY ẢNH MỜ (V60)
+   ------------------------------------------------------------
+   Toàn bộ NPC người trước đây vẽ từ assets/img/baked/npc_*.png: MỘT tư thế,
+   nét cao chỉ ~90px trong ảnh nguồn AI, phóng to camera 2.0x là vỡ hạt. Sheet
+   npc_chibi_hd.png (tools/bake-hell.cjs) nhét 8 tạo hình vào đúng lưới SK_GEO
+   150x178, thân cao 158, bàn chân dòng 172 — vì thế phép vẽ ở đây COPY nguyên
+   skSheetChibi(): cùng sc = H/BODY, cùng neo FOOT/CH, cùng bob, cùng lật dir,
+   chỉ khác ô nguồn. Bóng + bụi chân của vfx.js và đồ cầm tay theo thời tiết
+   của weather-noel.js vẫn nằm nguyên vì chúng bọc drawChibi(), không biết gì
+   về ảnh.
+
+   Chiều cao hiển thị vẫn 46px như reskin.js từng vẽ NPC (nhân vật chính 50px)
+   để bảng tên [E] ở y-40, ô clip người ngồi và neo món đồ cầm tay y+16 không
+   phải chỉnh lại.
+
+   KHÔNG đổi ngoại hình giữa hai khung hình: mọi ô tra theo đúng mã vai trò,
+   không dùng Math.random hay toạ độ đang chạy.
+   ============================================================ */
+const SK_NPC_H = 46;
+/* Bề ngang NÉT từng ô (r0c0..r0c3, r1c0..r1c3) do tools/bake-hell.cjs in ra —
+   chỉ dùng để bo bán kính bóng cho sát thân thật, không ảnh hưởng phép vẽ. */
+const SK_NPC_INKW = [110, 77, 79, 76, 107, 83, 83, 73];
+
+/* 8 tạo hình: hàng 0 = 0 nữ áo cam · 1 nam khăn đỏ · 2 nữ áo xanh lá ·
+   3 hacker kính cyan; hàng 1 = 4 nữ tóc xanh đậm · 5 chủ tiệm tạp dề ·
+   6 nữ tai nghe · 7 cố vấn sơ mi cà vạt.
+   Ghim theo NGHỀ đã ghi trong game.js/engine.js, ưu tiên đúng giới tính:
+     lan  Kế toán          -> 2 (clipboard)      tuan Kỹ sư cáp/Net  -> 5 (dụng cụ)
+     huong IT Support Lead -> 4 (kỹ thuật, dây)  khoa System Admin   -> 1 (ôm laptop)
+     linh Helpdesk Lead    -> 6 (tai nghe)       son  NOC Engineer   -> 3 (caabin)
+     mai  Trưởng phòng KD  -> 0 (áo cam)         duc  Giảng viên     -> 7 (cà vạt)
+     nam  Trưởng Ca Trực   -> 3 (như Sơn, khác phòng: ISP / NOC_SOC) */
+const SK_NPC_CELL = {
+  lan: 2, huong: 4, linh: 6, mai: 0,
+  tuan: 5, khoa: 1, son: 3, nam: 3, duc: 7
+};
+const SK_NPC_F = [0, 2, 4, 6], SK_NPC_M = [1, 3, 5, 7];
+
+/* Dân đi bộ a0..a39: game.js:2178 đã quy ước chỉ số LẺ là nữ, nên giữ đúng
+   quy ước đó rồi luân phiên 4 ô trong nhóm — mỗi NPC một kiểu, ổn định vĩnh
+   viễn theo tên. Role lạ (không phải người) trả -1 để vẽ y như cũ. */
+function skNpcCell(r) {
+  const c = SK_NPC_CELL[r];
+  if (c !== undefined) return c;
+  const m = /^a(\d{1,2})$/.exec(String(r));
+  if (!m) return -1;
+  const i = +m[1];
+  if (i > 39) return -1;
+  return (i & 1 ? SK_NPC_F : SK_NPC_M)[(i >> 1) & 3];
+}
+
+function skNpcChibi(x, y, r, cell) {
+  const A = window._amb;
+  const moving = A ? A.moving : false;
+  const ph = (A ? A.ph : 0) * 0.32;
+  const dir = A ? A.dir : 1;
+  const bob = moving ? Math.abs(Math.sin(ph)) * 2.2 : Math.sin(Date.now() / 600 + x) * 0.8;
+  const sc = SK_NPC_H / SK_GEO.BODY, dw = SK_GEO.CW * sc, dh = SK_GEO.CH * sc;
+  const cx = x + 10, feet = y + 30;
+  ctx.fillStyle = 'rgba(23,63,102,.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx, feet + 2, SK_NPC_INKW[cell] * sc * .3, 4.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(cx, feet - bob);
+  if (dir > 0) ctx.scale(-1, 1);
+  try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+  ctx.drawImage(IMG.npcChibiHd, (cell & 3) * SK_GEO.CW, (cell >> 2) * SK_GEO.CH,
+    SK_GEO.CW, SK_GEO.CH, -dw / 2, -dh * (SK_GEO.FOOT / SK_GEO.CH), dw, dh);
+  ctx.restore();
+}
+
+/* Bọc drawChibi(): sheet của giới đang chơi đã nạp -> vẽ từ sheet; NPC người có
+   sheet HD và không ở Khu 6 -> vẽ từ 8 tạo hình; mọi trường hợp khác (Khu 6,
+   role lạ, sheet 404) đi đúng đường cũ, không đổi gì gameplay. */
 const _skDrawChibi = drawChibi;
 drawChibi = function (x, y, r) {
   if (r === 'p' && skSheetReady()) {
     try { skSheetChibi(x, y); return; } catch (e) {}
+  }
+  if (r !== 'p' && IMG.npcChibiHd && S.scene !== 'HELL') {
+    const cell = skNpcCell(r);
+    if (cell >= 0) { try { skNpcChibi(x, y, r, cell); return; } catch (e) {} }
   }
   return _skDrawChibi(x, y, r);
 };

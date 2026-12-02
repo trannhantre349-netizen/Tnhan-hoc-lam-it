@@ -12,6 +12,43 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
+/* v1.121 (V61-fix): SỬA TREO TAB / TRÀN STACK do hai wrapper bọc cùng một hàm.
+   js/hell.js và js/xianxia.js cùng bọc showToast + vsLogicalW theo khuôn "cờ
+   gán lên hàm đang treo ở tên đó" (hlHooked / xxHooked). Khi bên kia bọc đè lên,
+   hàm mới chỉ mang cờ của mình nên bên còn lại tưởng chưa được bọc, bọc lại —
+   hai bên lồng nhau MỖI FRAME cho tới RangeError: Maximum call stack size
+   exceeded; try/catch
+   nuốt lỗi nên biểu hiện chỉ là tab đơ hẳn. Sửa MỘT mình js/xianxia.js: hàm bọc
+   mới giờ chép cờ hlHooked của hàm nó vừa bọc sang → hell.js không bọc trùng,
+   mỗi hàm chỉ còn đúng một lớp bọc, chiều sâu cụm gọi tĩnh. */
+/* v1.120 (V61): HƯỚNG TU TIÊN IT — KHU 7 + CHẾ ĐỘ THỜI TIẾT ☯️. Thêm module độc
+   lập js/xianxia.js (theo khuôn js/hell.js, nạp TRƯỚC js/camera-zoom.js nên ăn
+   đủ zoom + kéo camera): đại lộ ngọc 2500px cuộn theo _camX, cổng [E] PHI THĂNG
+   bên phải Học Viện CCNA, [E] HẠ SƠN + nút ✕ dưới khung Minimap, 4 trạm Luyện Đan
+   · Tiểu Linh Hồ · Trận Pháp Độ Kiếp · Chưởng Môn, cảnh giới Luyện Khí→Hoá Thần IT
+   hiện trên HUD và lưu riêng ở khoá xianxia. 4 sheet baked mới (xianxia_bg,
+   xianxia_players lưới 5x2 ô 150x178, xianxia_npcs 4 trạm ô 300x290,
+   npc_xianxia_items 4 pháp bảo cầm tay ô 112x104). js/skins.js hoá thân Kiếm Tu
+   (nam) / Tiên Nữ (nữ) + quầng ngọc dưới chân; js/game.js thêm thẻ KHU 7 vào Bản đồ
+   Dịch chuyển nhanh. js/weather-noel.js thêm chế độ thứ 5 ☯️ LINH KHÍ TU TIÊN: hoa
+   đào bay ngược gió, linh khí dâng, vòng ngọc chân bước, Lò Đan + Trận Pháp đặt ở
+   Khu 1 và Phố Ngoài, NPC cầm pháp bảo, nhạc xianxia_bgm.mp3 (RMS .150 = cùng thang
+   rain/matrix/xmas) — Khu 7 tự phát nhạc của nó và thời tiết nhường kênh qua
+   wxBgmSceneYield(), vẫn đúng một bản nhạc mỗi thời điểm. Nhạc do
+   tools/make-xianxia-bgm.cjs tổng hợp 100% bằng code (bản quyền sạch, chạy lại ra
+   y hệt). */
+/* v1.119 (V60): NPC HD — THAY ẢNH MỜ BẰNG SHEET 8 TẠO HÌNH. Thêm baked
+   npc_chibi_hd.png (nguồn WebP lossless 1344x756 nền trắng thuần, lưới 2 hàng
+   x 4 cột, bake() ép đúng lưới SK_GEO 150x178 / thân 158 / bàn chân dòng 172
+   giống hệt sheet Quỷ V36) và section 7b trong js/skins.js: drawChibi() vẽ mọi
+   NPC NGƯỜI (r !== 'p') từ ô tương ứng thay vì npc_*.png 90px vỡ hạt khi zoom
+   2.0x. Ô ghim theo nghề để ngoại hình không đổi: lan2 · huong4 · linh6 · mai0
+   · tuan5 · khoa1 · son3 · nam3 · duc7, dân đi bộ a0..a39 chia nữ/chỉ số lẻ
+   vào 4 ô nữ và nam vào 4 ô nam. Chiều cao hiển thị vẫn 46px, cùng bob, cùng
+   lật dir, cùng imageSmoothingQuality 'high' nên bóng đổ vfx.js, đồ cầm tay
+   theo thời tiết weather-noel.js, bảng tên [E] và Z-sort giữ nguyên. Khu 6
+   (HELL) loại khỏi luồng này vì Quỷ có sheet riêng; sheet chưa nạp thì NPC vẽ
+   bằng ảnh cũ. */
 /* v1.118 (V59): ĐỒ CẦM TAY GIÁNG SINH CHO NPC KHI TUYẾT RƠI. Thêm sheet baked
    npc_xmas_items.png (1x4: gậy kẹo · cốc ca cao nóng · đèn lồng · hộp quà, nguồn
    WebP lossless 1344x756 nền trắng, bakeCells ô 112x104 nét cao 96 ĐÁY tại dòng
@@ -85,7 +122,7 @@
    tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
    Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
    và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
-const CACHE_NAME = 'it-game-v1.118';
+const CACHE_NAME = 'it-game-v1.121';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -110,6 +147,7 @@ const PRECACHE = [
   './js/inpeace.js',
   './js/critters.js',
   './js/hell.js',
+  './js/xianxia.js',
   './js/mg-trends.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
@@ -229,6 +267,26 @@ const PRECACHE = [
   //     102 với 3 sheet V58 → weather-noel.js dùng chung công thức ghim bàn tay.
   //     Bake: node tools/bake-hell.cjs ---
   './assets/img/baked/npc_xmas_items.png?v=1',
+  // --- V60: SHEET NPC HD (8 tạo hình, 2 hàng x 4 cột). bake() ép đúng lưới
+  //     SK_GEO 150x178 / thân 158 / chân dòng 172 nên js/skins.js vẽ NPC bằng
+  //     chính công thức của nhân vật chính, chỉ khác ô.
+  //     Bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/npc_chibi_hd.png?v=1',
+  /* V61: KHU 7 TÔNG MÔN TU TIÊN — 4 ảnh bake từ WebP nguồn 1344x756 nền trắng
+     (tools/bake-hell.cjs):
+       xianxia_bg.png      nền cảnh 1344x756, chỉ đổi container (nét kín biên)
+       xianxia_players.png 750x356, lưới 5 cột x 2 hàng ô 150x178 — ÉP ĐÚNG
+                            SK_GEO nên skins.js vẽ hóa thân bằng công thức
+                            sẵn có, hàng 0 Kiếm Tu Nam / hàng 1 Tiên Nữ, cột 4
+                            là tư thế ngự phi kiếm (thay cho tư thế bước đi)
+       xianxia_npcs.png    1200x290, 4 trạm ô 300x290 nét cao 270 neo đáy 286
+       npc_xianxia_items.png 448x104, 4 pháp bảo cầm tay ô 112x104 nét cao 96
+                            neo đáy 102 — cùng khuôn 4 sheet V58/V59
+     Bake: node tools/bake-hell.cjs --- */
+  './assets/img/baked/xianxia_bg.png?v=1',
+  './assets/img/baked/xianxia_players.png?v=1',
+  './assets/img/baked/xianxia_npcs.png?v=1',
+  './assets/img/baked/npc_xianxia_items.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy
@@ -281,7 +339,12 @@ const PRECACHE = [
   //     fetch + decode một lần/lượt, loop, duck ~25% khi mở hộp, nhường Khu 5/6,
   //     và KHÔNG bao giờ phát đồng thời với bgm.mp3 hay xmas_bgm) ---
   './assets/sfx/rain_bgm.mp3',
-  './assets/sfx/matrix_bgm.mp3'
+  './assets/sfx/matrix_bgm.mp3',
+  /* V61: nhạc Khu 7 ☯️ (js/xianxia.js §17 + js/weather-noel.js khi bật chế độ
+     Linh Khí Tu Tiên). File CHƯA có trong assets/sfx/ — cache.add bị 404 sẽ bị
+     .catch() nuốt ở install và bộ phát nhạc chỉ console.warn một lần, game
+     chạy y hệt nhưng không có nhạc. */
+  './assets/sfx/xianxia_bgm.mp3'
 ];
 
 /* ---------- install: nạp trước toàn bộ, không để 1 file lỗi chặn cả app ---------- */

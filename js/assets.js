@@ -182,10 +182,40 @@ const ASSETS = {
   npcRainUmbrellas: 'assets/img/baked/npc_rain_umbrellas.png?v=1',
   npcSunItems: 'assets/img/baked/npc_sun_items.png?v=1',
   npcMatrixItems: 'assets/img/baked/npc_matrix_items.png?v=1',
-  npcXmasItems: 'assets/img/baked/npc_xmas_items.png?v=1'
+  npcXmasItems: 'assets/img/baked/npc_xmas_items.png?v=1',
+  /* V60: SHEET NPC HD — 8 tạo hình người lớn (nguồn WebP lossless 1344x756 nền
+     trắng thuần, lưới 2 hàng x 4 cột) thay cho 9 ảnh npc_*.png 1 hướng độ phân
+     giải thấp bị bể hạt khi zoom. Ô ra ÉP ĐÚNG LƯỚI SK_GEO (150x178, thân 158,
+     bàn chân dòng 172) y hệt sheet Quỷ V36 nên skins.js vẽ NPC bằng chính công
+     thức skSheetChibi(), chỉ khác ô nguồn:
+       ô0 nữ áo cam · ô1 nam khăn đỏ · ô2 nữ áo xanh lá · ô3 hacker kính cyan
+       ô4 nữ tóc xanh đậm · ô5 chủ tiệm tạp dề · ô6 nữ tai nghe · ô7 cố vấn cà vạt
+     Thiếu ảnh thì NPC tự vẽ lại bằng ảnh cũ (reskin.js), không mất hình. */
+  npcChibiHd: 'assets/img/baked/npc_chibi_hd.png?v=1',
+  /* V61: KHU 7 TÔNG MÔN TU TIÊN — 4 ảnh nguồn WebP lossy 1344x756 nền trắng
+     thuần (riêng nền cảnh thì kín nét, chỉ đổi container), bake bằng
+     tools/bake-hell.cjs:
+       xianxiaSheet   2 hàng x 5 cột, ô ÉP ĐÚNG SK_GEO 150x178 (thân 158, chân
+                      dòng 172) giống sheet Quỷ → skins.js vẽ bằng chính công
+                      thức skSheetChibi(), chỉ đổi ảnh + hàng.
+                      hàng 0 Kiếm Tu Nam · hàng 1 Tiên Nữ · cột 4 = ngự phi kiếm
+       xianxiaNpcs    1 hàng x 4 cột, ô 300x290 nét cao 270 neo đáy dòng 286:
+                      c0 Chưởng Môn · c1 Tiểu Linh Hồ · c2 Lò Luyện Đan ·
+                      c3 Trận Pháp Ngự Kiếm
+       npcXianxiaItems 1 hàng x 4 cột ô 112x104 nét cao 96 neo đáy dòng 102 —
+                      CÙNG KHUÔN với 4 sheet cầm tay V58/V59 nên weather-noel.js
+                      dùng chung phép ghim bàn tay:
+                      c0 Phi kiếm mini · c1 Hồ lô · c2 Phất trần · c3 Quạt lông vũ
+       xianxiaBg      1344x756, xianxia.js ghép LẬT GƯƠNG thành đại lộ 2500px
+     Thiếu ảnh nào thì cảnh vẫn chạy: xianxia.js tự vẽ fallback trụ mây + nền
+     ngọc bích, NPC đi tay không, nhân vật mặc sheet người thường. */
+  xianxiaBg: 'assets/img/baked/xianxia_bg.png?v=1',
+  xianxiaSheet: 'assets/img/baked/xianxia_players.png?v=1',
+  xianxiaNpcs: 'assets/img/baked/xianxia_npcs.png?v=1',
+  npcXianxiaItems: 'assets/img/baked/npc_xianxia_items.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -367,6 +397,10 @@ function loadOne(src) {
   jobs.push(loadOne(ASSETS.avf).then(im => { IMG.avf = im; }));
   jobs.push(loadOne(ASSETS.femSprites).then(im => { IMG.femSprites = im; }));
   jobs.push(loadOne(ASSETS.maleSprites).then(im => { IMG.maleSprites = im; }));
+  /* V60: sheet NPC HD. Nạp TRONG jobs (cùng lượt với hai sheet người) để ngay
+     khung hình đầu tiên đã có ảnh — NPC không kịp loá ảnh cũ độ phân giải thấp.
+     Thiếu ảnh thì skins.js tự bỏ qua, reskin.js vẽ tiếp bằng npc_*.png cũ. */
+  jobs.push(loadOne(ASSETS.npcChibiHd).then(im => { IMG.npcChibiHd = im; }));
   /* V36: thiếu ảnh Khu 6 thì hell.js tự vẽ bằng trụ lửa / nền tối — không lỗi. */
   jobs.push(loadOne(ASSETS.hellBg).then(im => { IMG.hellBg = im; }));
   jobs.push(loadOne(ASSETS.demonSheet).then(im => { IMG.demonSheet = im; }));
@@ -407,6 +441,13 @@ function loadOne(src) {
   loadOne(ASSETS.npcSunItems).then(im => { IMG.npcSunItems = im; });
   loadOne(ASSETS.npcMatrixItems).then(im => { IMG.npcMatrixItems = im; });
   loadOne(ASSETS.npcXmasItems).then(im => { IMG.npcXmasItems = im; });
+  /* V61: bộ 4 ảnh Tu Tiên. Nền + 2 sheet nhân vật/trạm vào jobs vì Khu 7 mở ra
+     là cần ngay; sheet pháp bảo cầm tay để NGOÀI jobs đúng theo khuôn 4 sheet
+     V58/V59 — NPC đi tay không khi ảnh chưa về, không lỗi. */
+  jobs.push(loadOne(ASSETS.xianxiaBg).then(im => { IMG.xianxiaBg = im; }));
+  jobs.push(loadOne(ASSETS.xianxiaSheet).then(im => { IMG.xianxiaSheet = im; }));
+  jobs.push(loadOne(ASSETS.xianxiaNpcs).then(im => { IMG.xianxiaNpcs = im; }));
+  loadOne(ASSETS.npcXianxiaItems).then(im => { IMG.npcXianxiaItems = im; });
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

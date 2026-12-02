@@ -62,7 +62,7 @@
   </div>
   <div id="settings-menu">
     <button id="snd-btn" onclick="toggleAudio()">🔊 Âm Thanh</button>
-    <!-- V50: bảng chọn 4 chế độ thời tiết — js/weather-noel.js tự đổ nút vào đây -->
+    <!-- V50: bảng chọn thời tiết — js/weather-noel.js tự đổ nút vào đây (V61: 5 chế độ) -->
     <div id="wx-pick"></div>
     <button id="fs-btn" onclick="toggleFullScreen()">⛶ Toàn màn hình</button>
     <button onclick="openCert()">🎓 Chứng chỉ CCNA</button>
@@ -620,6 +620,12 @@
      toàn bộ logic nằm trong js/mg-trends.js. Nạp TRƯỚC widescreen.js để
      wrapper setTransform của nó vẫn là lớp ngoài cùng. -->
 <script src="js/mg-trends.js"></script>
+<!-- V61: KHU 7 · TÔNG MÔN TU TIÊN IT. File ADD-ONLY theo đúng kiến trúc hell.js:
+     bọc update/render/doAction/propCollides/vsLogicalW/czScroller + một vòng
+     drawSprite để dựng cổng ngọc ở quảng trường Khu 1. Đại lộ 2500×600 cuộn bằng
+     window._camX nên camera-zoom.js kéo được nguyên dải, và vì nạp TRƯỚC
+     widescreen.js, wrapper setTransform giãn kx của nó vẫn là lớp ngoài cùng. -->
+<script src="js/xianxia.js"></script>
 <!-- V51+V52+V53: PHÓNG TO / THU NHỎ & KÉO CAMERA TỰ DO (soi nhân vật, soi map).
      File ADD-ONLY: ghi CSS transform lên #cv, tạo cụm nút HUD #cz-bar (🔍+ /
      1.0× / 🔍− / 🎯 ngay trái Minimap) và V53 đẩy phần kéo tràn khung phóng sang
