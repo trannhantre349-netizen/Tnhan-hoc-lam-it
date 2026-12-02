@@ -16,7 +16,8 @@
      là TÁN CÂY cao hơn cả mái (263-275px), min sẽ vẽ tuyết lơ lửng giữa
      trời. Kết quả chép vào WX_ROOF dưới dạng [x0, x1, y].
    * Phố Ngoài (STREET) vẽ nhà bằng sprite SHEET nên profile mái lấy từ
-     CHÍNH KÊNH ALPHA của sheet (tools/_v50_st.cjs): 13 mẫu theo trục x,
+     CHÍNH KÊNH ALPHA của sheet (tools/_v50_st.cjs đo tay → từ V57 §4c quét
+     runtime ngay trong trình duyệt, không cần chạy tool): 13 mẫu theo trục x,
      mỗi mẫu = hàng đặc đầu tiên / chiều cao ô. Nhà trong art là mái DỐC
      (đỉnh 0.00 ở giữa, hai mái hiên 0.35-0.60) nên tuyết phải chạy theo
      đường gãy khúc, giải thích vì sao không dùng một dải ngang.
@@ -39,6 +40,31 @@
    tự quay lại. wxBgmStart luôn dừng hai bài còn lại trước khi bật và §5b ép
    SFX.gain về 0 chừng nào còn nhạc thời tiết → tại một thời điểm đúng MỘT bản
    nhạc; duck ~25% khi mở hộp, im khi tắt loa, nhường Khu 5/Khu 6 như V51.
+
+   V57 TUYẾT PHỐ NGOÀI TỰ NHIÊN HƠN: bỏ thanh tuyết kẻ ngang trên nóc 9 căn,
+   thay bằng MẶT NẠ BÓ MÁI AUTO-CONTOUR (§4c) quét kênh alpha ô sprite trong
+   sheet thành biên mái từng cột + trọng số mặt ngửa trời, bake một canvas cho
+   mỗi kiểu nhà rồi drawImage theo ST_HOUSE_X (khớp _camX vì vẽ trong
+   translate(-camX)). Vỉa hè cũng đổi từ đốm tròn rời sang dải tuyết đọng tuần
+   hoàn bake sẵn bám chân tường (272), chân+mũ bụi cây (278), mép vỉa hè (351)
+   và chân trụ đèn. Dấu chân tuyết trên vỉa hè giữ nguyên.
+
+   V58 VẬT PHẨM CẦM TAY CỦA NPC (§4g): ba sheet bake lưới 1 hàng (IMG.
+   npcRainUmbrellas 4 ô · npcSunItems 3 ô · npcMatrixItems 3 ô, ô 112x104,
+   nét vẽ nằm trong hàng 6..101 do bakeCells neo ĐÁY nét ở foot-1). Bọc
+   drawChibi() và chỉ vẽ khi r !== 'p' + role là NGƯỜI (a0..a39 hoặc tên trong
+   IZ_NAMES) + cảnh WORLD/STREET → không đụng nhân vật chính, thú, trong nhà
+   hay Khu 3/4/5/6. Mỗi NPC lấy đúng MỘT kiểu theo mã băm FNV-1a của
+   (role|chế độ|cảnh) nên không lật bài giữa hai khung hình. Mượn nguyên công
+   thức nhún bước + lật hướng của reskin.js:37 (window._amb) rồi drawImage
+   trong cùng phép translate(-camX) của engine → chuẩn cả khi zoom 2.0x.
+
+   V59 ĐỒ CẦM TAY NOEL (§4g mở rộng): thêm IMG.npcXmasItems (gậy kẹo · cốc ca
+   cao · đèn lồng · hộp quà) vào WX_HOLD.snow nên chế độ ❄️ cũng gắn đồ lên tay
+   NPC đúng theo khuôn V58 — món cao hiển thị 17..21px neo bàn tay (x+10±8,
+   y+16). Riêng cốc ca cao (cột 2) và đèn lồng (cột 3) vẽ THÊM quầng sáng vàng
+   ấm alpha ~0.18 lấy từ wxGlowImg() bake một lần + 3 làn khói ấm li ti bay lên
+   theo pha thời gian (không cấp phát hạt, không gradient mỗi frame).
    ============================================================ */
 
 /* ---------- 1. TRẠNG THÁI ---------- */
@@ -476,54 +502,311 @@ function wxSnowWorld(VW) {
   ctx.fillStyle = 'rgba(210, 235, 255, 0.08)'; ctx.fillRect(0, 0, VW, 600);
   ctx.fillStyle = 'rgba(198,226,250,' + (.05 + .1 * c) + ')'; ctx.fillRect(0, 0, VW, 600);
 }
+/* ---------- 4c. V57: MẶT NẠ TUYẾT BÓ MÁI TỰ ĐỘNG + DẢI ĐỌNG VỈA HÈ ---------- */
+/* Vì sao phải bỏ polyline cũ: V50→V56 nội suy mái từ bảng WX_ST 13 mẫu rồi lọc
+   "dải gần sống mái", vẽ lại bằng một nét stroke dày — kết quả là THANH TUYẾT
+   KẺ NGANG phẳng lỳ treo trên nóc, cắt cụt hai mái hiên dốc (đúng chỗ mái thật
+   cong nhất thì tuyết biến mất). V57 quét KÊNH ALPHA CỦA CHÍNH Ô SPRITE trong
+   sheet (assets/img/baked/street_assets.png / street_assets_extra.png, xem
+   SHEET trong js/assets.js:189-215) lấy biên mái từng cột, cho trọng số theo độ
+   dốc mặt ngửa trời, rồi BAKE MỘT canvas mặt nạ cho mỗi kiểu nhà. Mỗi frame chỉ
+   còn 9 lệnh drawImage — rẻ hơn hẳn vòng stroke cũ.
+   Lưới toạ độ khớp game.js:3407: dh = 172, đế nhà y = 270, dx = cx - dw/2. */
+const WX_ST_DH = 172, WX_PAD = 14, WX_DT_W = 260;
+const WX_MASK = {};
+let WX_PROBE = null;
+
+function wxProbe(w, h) {
+  if (!WX_PROBE) WX_PROBE = document.createElement('canvas');
+  if (WX_PROBE.width < w) WX_PROBE.width = w;
+  if (WX_PROBE.height < h) WX_PROBE.height = h;
+  return WX_PROBE;
+}
+/* Trọng số mặt ngửa trời: |dốc| > 1.15 (sườn nhà, cột biển, dây điện) -> 0,
+   fades dần từ 0.65; mép nào nằm dưới 62% chiều cao ô là tường/sân, không phải
+   mái -> 0. Chia theo từng cột ảnh (cols == bề rộng ô hiển thị nên 1 cột = 1px). */
+function wxWeight(f, cols, dh) {
+  const w = new Float32Array(cols);
+  for (let j = 0; j < cols; j++) {
+    const a = Math.max(0, j - 3), b = Math.min(cols - 1, j + 3);
+    const sl = b > a ? Math.abs((f[b] - f[a]) * dh / (b - a)) : 0;
+    w[j] = f[j] > .62 ? 0 : Math.max(0, Math.min(1, (1.15 - sl) / .5));
+  }
+  return w;
+}
+/* Quét alpha ô sheet -> {f:[biên mái theo fraction], wgt}. null nếu sheet lỗi,
+   nền đầy (pocket) hoặc bị Chrome chặn đọc pixel khi mở bằng file://. */
+function wxRoofScan(s, cols, dh) {
+  const src = (typeof sheetSrc === 'function') ? sheetSrc(s) : null;
+  if (!src || !src.width || !s || !s.w || !s.h) return null;
+  const pc = wxProbe(s.w, s.h);
+  const g = pc.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, s.w, s.h);
+  g.drawImage(src, s.x, s.y, s.w, s.h, 0, 0, s.w, s.h);
+  let d;
+  try { d = g.getImageData(0, 0, s.w, s.h).data; } catch (e) { return null; }
+  const top = new Int32Array(s.w).fill(-1);
+  for (let x = 0; x < s.w; x++) {
+    for (let y = 0; y < s.h - 14; y++) {
+      if (d[(y * s.w + x) * 4 + 3] > 34) { top[x] = y; break; }
+    }
+  }
+  const raw = new Float32Array(cols).fill(-1);
+  for (let j = 0; j < cols; j++) {
+    const x0 = Math.floor(j * s.w / cols), x1 = Math.max(x0 + 1, Math.floor((j + 1) * s.w / cols));
+    let best = 1e9;
+    for (let x = x0; x < x1; x++) {
+      const t = top[x]; if (t < 0) continue;
+      /* Bề rộng "vai" của mép: đi hai bên cho tới khi biên lệch quá mức cho
+         phép, NGƯỠNG NỞ THEO KHOẢNG CÁCH để mái DỐC vẫn tính là một mặt liên
+         tục (tol cũ cố định 3px đã cắt đôi sườn mái → cột dốc bị bỏ, ô tuyết
+         bị kéo về giá trị bên cạnh thành khối trắng treo trong trời). */
+      let run = 1;
+      for (let k = x - 1; k >= 0 && top[k] >= 0 && Math.abs(top[k] - t) <= 4 + (x - k) * 1.2; k--) run++;
+      for (let k = x + 1; k < s.w && top[k] >= 0 && Math.abs(top[k] - t) <= 4 + (k - x) * 1.2; k++) run++;
+      if (run < 9) continue;                 // cột ăng-ten / nóc chuông mảnh
+      if (t + 18 > s.h) continue;            // không có thân đặc bên dưới
+      if (t < best) best = t;
+    }
+    if (best < 1e9) raw[j] = best;
+  }
+  let have = 0;
+  for (let j = 0; j < cols; j++) if (raw[j] >= 0) have++;
+  if (have < cols * .35) return null;
+  /* Điền chỗ trống BÊN TRONG bằng nội suy tuyến tính giữa hai cột hợp lệ gần
+     nhất; hai đầu ô (vùng trống ngoài nét vẽ của sprite) đánh dấu good=0 để
+     trọng số về 0 — nhét giá trị lân cận vào đó sẽ kéo vệt tuyết ra tận mép ảnh,
+     treo lửng trên trời. */
+  const good = new Uint8Array(cols);
+  for (let j = 0; j < cols; j++) good[j] = raw[j] >= 0 ? 1 : 0;
+  const f = new Float32Array(cols).fill(NaN);
+  let last = -1;
+  for (let j = 0; j < cols; j++) {
+    if (raw[j] < 0) continue;
+    if (last >= 0 && j - last > 1) {
+      const a = raw[last], b = raw[j];
+      for (let q = last + 1; q < j; q++) { f[q] = a + (b - a) * (q - last) / (j - last); good[q] = 1; }
+    }
+    f[j] = raw[j]; last = j;
+  }
+  let first = -1;
+  for (let j = 0; j < cols; j++) if (f[j] === f[j]) { first = j; break; }
+  for (let j = 0; j < cols; j++) if (f[j] !== f[j]) f[j] = j < first ? f[first] : f[last];
+  for (let pass = 0; pass < 2; pass++) {     // median 3 làm phẳng răng cưa nét bake
+    const o = f.slice();
+    for (let j = 0; j < cols; j++) {
+      const a = o[Math.max(0, j - 1)], m = o[j], b = o[Math.min(cols - 1, j + 1)];
+      f[j] = Math.max(Math.min(a, m), Math.min(Math.max(a, m), b));
+    }
+  }
+  const step = s.h * .06;                    // chặn vách đứng (cột biển sát mái)
+  for (let j = 1; j < cols; j++) f[j] = Math.max(f[j - 1] - step, Math.min(f[j - 1] + step, f[j]));
+  let lo = 1e9, hi = -1e9;
+  for (let j = 0; j < cols; j++) { f[j] /= s.h; if (f[j] < lo) lo = f[j]; if (f[j] > hi) hi = f[j]; }
+  if (hi - lo < .05) return null;            // ô nền kín -> thà dùng bảng WX_ST
+  return wxRoofTrim(f, good, wxWeight(f, cols, dh), cols);
+}
+/* Dọn trọng số mái: median 3 diệt các đảo 1-2 cột do mép mái dựng đứng (cửa sổ
+   dốc ±3 cột nhảy 0↔1 dọc bậc thềm hiên), dải dưới 6 cột bỏ hẳn, hai đầu fade
+   4 cột để tuyết tan mượt ra trời thay vì đứt cái cúc. */
+function wxRoofTrim(f, good, wgt, cols) {
+  for (let pass = 0; pass < 2; pass++) {
+    const o = Float32Array.from(wgt);
+    for (let j = 0; j < cols; j++) {
+      const a = o[Math.max(0, j - 1)], m = o[j], b = o[Math.min(cols - 1, j + 1)];
+      wgt[j] = Math.max(Math.min(a, m), Math.min(Math.max(a, m), b));
+    }
+  }
+  for (let j = 0; j < cols; j++) if (!good[j]) wgt[j] = 0;
+  let j = 0;
+  while (j < cols) {
+    if (wgt[j] <= 0) { j++; continue; }
+    let e = j; while (e < cols && wgt[e] > 0) e++;
+    if (e - j < 6) { for (let q = j; q < e; q++) wgt[q] = 0; }
+    else for (let q = 0; q < 4; q++) {
+      const k = (q + 1) / 4;
+      wgt[j + q] = Math.min(wgt[j + q], k);
+      wgt[e - 1 - q] = Math.min(wgt[e - 1 - q], k);
+    }
+    j = e;
+  }
+  /* Bịt lỗ thủng 1-3 cột nằm giữa hai dải liền mạch: bậc thềm hiên làm trọng số
+     chạm 0 đúng một nhát, để hở thì dải tuyết răng cưa đứt quãng. */
+  j = 0;
+  while (j < cols) {
+    if (wgt[j] > 0) { j++; continue; }
+    let e = j; while (e < cols && wgt[e] <= 0) e++;
+    if (e - j <= 3 && j > 0 && e < cols) {
+      const k = Math.min(wgt[j - 1], wgt[e]);
+      for (let q = j; q < e; q++) wgt[q] = k;
+    }
+    j = e;
+  }
+  for (let q = 0; q < cols; q++) if (wgt[q] < .18) wgt[q] = 0;
+  return { f: f, wgt: wgt };
+}
+/* Dự phòng khi quét alpha thất bại: nội suy bảng WX_ST đo tay (V50) thành cùng
+   định dạng profile + trọng số, nên mái vẫn ôm dốc chứ không thành thanh ngang. */
+function wxRoofTable(key, cols, dh) {
+  const p = WX_ST[key]; if (!p) return null;
+  const f = new Float32Array(cols);
+  for (let j = 0; j < cols; j++) {
+    const u = (j + .5) / cols * (p.length - 1), i0 = Math.floor(u), i1 = Math.min(p.length - 1, i0 + 1);
+    f[j] = p[i0] + (p[i1] - p[i0]) * (u - i0);
+  }
+  return { f: f, wgt: wxWeight(f, cols, dh) };
+}
+/* Vẽ dải tuyết lên canvas mask: viền trên trắng muốt, bụng ngả băng #bae6fd /
+   #dbeafe, đáy tan mờ; dốc đứng thì trọng số về 0 nên không còn vệt chéo. */
+function wxRoofPaint(g, w, pr, dh) {
+  const T = 7;
+  for (let j = 0; j < w; j++) {
+    const a = pr.wgt[j]; if (a <= .03) continue;
+    const y = WX_PAD + pr.f[j] * dh;
+    const gr = g.createLinearGradient(0, y - 2, 0, y + T * 1.75);
+    gr.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+    gr.addColorStop(.30, 'rgba(250,253,255,' + (.95 * a).toFixed(3) + ')');
+    gr.addColorStop(.62, 'rgba(186,230,253,' + (.60 * a).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(219,234,254,0)');
+    g.fillStyle = gr;
+    g.fillRect(j, y - 2, 1.25, T * 1.75 + 2);
+  }
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.7;
+  g.strokeStyle = 'rgba(255,255,255,.96)';
+  let open = false;
+  for (let j = 0; j < w; j++) {
+    if (pr.wgt[j] < .55) { if (open) { g.stroke(); open = false; } continue; }
+    const y = WX_PAD + pr.f[j] * dh - .8;
+    if (!open) { g.beginPath(); g.moveTo(j, y); open = true; } else g.lineTo(j, y);
+  }
+  if (open) g.stroke();
+  for (let j = 5; j < w; j += 14) {          // gờ võng + giọt treo nhỏ dưới mép mái
+    const a = pr.wgt[j]; if (a < .6) continue;
+    const y = WX_PAD + pr.f[j] * dh + T * 1.3;
+    g.fillStyle = 'rgba(226,242,254,' + (.5 * a).toFixed(3) + ')';
+    g.beginPath(); g.ellipse(j, y, 2.7, 2.0, 0, 0, 6.283); g.fill();
+  }
+}
+function wxRoofMask(key) {
+  if (WX_MASK[key] !== undefined) return WX_MASK[key];
+  WX_MASK[key] = wxRoofBake(key);
+  return WX_MASK[key];
+}
+function wxRoofBake(key) {
+  if (typeof SHEET === 'undefined' || typeof sheetW !== 'function') return null;
+  const s = SHEET[key]; if (!s) return null;
+  const dh = WX_ST_DH, dw = Math.round(sheetW(key, dh));
+  if (dw < 24 || dw > 420) return null;
+  const pr = wxRoofScan(s, dw, dh) || wxRoofTable(key, dw, dh);
+  if (!pr) return null;
+  const H = dh + WX_PAD;
+  return { cv: wxBake('roof:' + key, dw, H, (g, w) => wxRoofPaint(g, w, pr, dh)), w: dw, h: H };
+}
+/* Dải tuyết đọng NGANG bake 1 lần theo khoá: mép trên gợn sin hài NGUYÊN nên
+   ghép tile kín mép, thân trắng → bụng băng, đáy alpha gradient hoà vào gạch.
+   Toạ độ vẽ neo theo lưới thế giới 260px (không trượt khi camera đổi). */
+function wxDriftImg(tag, h) {
+  const hh = Math.max(6, Math.round(h));
+  return wxBake('drift:' + tag + ':' + hh, WX_DT_W, hh, (g, w) => {
+    /* hạt giống băm từ tag để mỗi loại dải có pha gợn riêng mà vẫn trùng khoá
+       cache (cùng tag + chiều cao -> tái dùng đúng 1 canvas). */
+    let hs = 7; for (let i = 0; i < tag.length; i++) hs = (hs * 31 + tag.charCodeAt(i)) & 0xffff;
+    const rnd = wxRnd(1000 + hs), a1 = rnd() * 6.283, a2 = rnd() * 6.283, a3 = rnd() * 6.283;
+    g.beginPath(); g.moveTo(0, hh);
+    for (let x = 0; x <= w; x += 2) {
+      const u = x / w * 6.283;
+      const y = hh * .26 + Math.sin(u + a1) * hh * .13 + Math.sin(2 * u + a2) * hh * .09 + Math.sin(3 * u + a3) * hh * .05;
+      g.lineTo(x, Math.max(.5, y));
+    }
+    g.lineTo(w, hh); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, hh);
+    gr.addColorStop(0, 'rgba(255,255,255,.96)');
+    gr.addColorStop(.34, 'rgba(246,252,255,.9)');
+    gr.addColorStop(.66, 'rgba(186,230,253,.55)');
+    gr.addColorStop(1, 'rgba(219,234,254,0)');
+    g.fillStyle = gr; g.fill();
+  });
+}
+function wxDriftRun(x0, x1, yb, h, a, tag) {
+  if (x1 <= x0 || a <= .012) return;
+  const im = wxDriftImg(tag, h), pw = im.width;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, yb - h - 8, x1 - x0, h + 16); ctx.clip();
+  ctx.globalAlpha = Math.min(1, a);
+  for (let i = Math.floor(x0 / pw), x = i * pw; x < x1; i++, x += pw) {
+    const k = 1 - ((i % 3 + 3) % 3) * .08;      // trụ tuyết cao thấp luân phiên
+    ctx.drawImage(im, x, yb - h * k, pw, h * k);
+  }
+  ctx.restore();
+}
+/* Lớp phủ TINH TẾ cho vỉa hè + lòng đường thay các ellipse rời: one tile nhiều
+   ụ mềm (gradient bake sẵn, vẽ lặp cả hai phía để liền mạch khi ghép). */
+function wxSnowFilm(W0, W1, c) {
+  if (c <= .01) return;
+  const TW = 320, TH = 240;
+  const im = wxBake('film', TW, TH, (g, w, h) => {
+    const rnd = wxRnd(4711);
+    for (let i = 0; i < 24; i++) {
+      const px = rnd() * w, py = 14 + rnd() * (h - 28), r = 18 + rnd() * 34;
+      for (let q = -1; q <= 1; q++) {
+        const x = px + q * w;
+        if (x + r < 0 || x - r > w) continue;
+        const gr = g.createRadialGradient(x, py, 1, x, py, r);
+        gr.addColorStop(0, 'rgba(252,254,255,.5)');
+        gr.addColorStop(.55, 'rgba(226,242,254,.26)');
+        gr.addColorStop(1, 'rgba(219,234,254,0)');
+        g.fillStyle = gr;
+        g.beginPath(); g.ellipse(x, py, r, r * .34, 0, 0, 6.283); g.fill();
+      }
+    }
+  });
+  ctx.globalAlpha = .16 + .3 * c;
+  for (let x = Math.floor(W0 / TW) * TW; x < W1; x += TW)
+    for (let y = 262; y < 600; y += TH) ctx.drawImage(im, x, y, TW, TH);
+  ctx.globalAlpha = 1;
+}
 function wxSnowStreet(camX, VW) {
   const c = WX.cover, W0 = camX - 40, W1 = camX + VW + 40;
+  const hasH = typeof ST_HOUSE_X !== 'undefined' && ST_HOUSE_X && typeof sheetW === 'function';
   ctx.save(); ctx.translate(-camX, 0);
-  /* mặt đường + vỉa hè phủ tuyết (cụm mềm theo world x, neo mốc 60px để
-     cụm không trượt khi camera đổi) */
-  for (let gx = Math.floor(W0 / 60) * 60; gx < W1; gx += 60) {
-    const h = ((gx / 60) % 7 + 7) % 7;
-    ctx.fillStyle = 'rgba(246,252,255,' + (.08 + .18 * c) + ')';
-    ctx.beginPath(); ctx.ellipse(gx + h * 7, 300 + (h % 3) * 90, 46, 12, 0, 0, 6.283); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(gx + 26, 470 + (h % 2) * 60, 52, 13, 0, 0, 6.283); ctx.fill();
-  }
-  /* ụ tuyết dọc hai mép vỉa hè */
-  for (let gx = Math.floor(W0 / 46) * 46; gx < W1; gx += 46) {
-    wxPile(gx, 347, 17, (4 + 3 * c) * .5, .2 + .5 * c);
-    wxPile(gx + 23, 453, 17, (4 + 3 * c) * .5, .2 + .5 * c);
-  }
-  /* mái dốc 9 căn — profile đo từ alpha sheet (đỉnh ink đầu tiên mỗi cột) */
-  if (typeof ST_HOUSE_X !== 'undefined' && typeof sheetW === 'function') {
-    const th = 2.5 + 6 * c;
-    WX_ST_KEYS.forEach((k, i) => {
-      const cx = ST_HOUSE_X[i];
-      if (cx < W0 - 200 || cx > W1 + 200) return;
-      const dh = 172, dw = sheetW(k, dh), dx = cx - dw / 2, dy = 270 - dh, p = WX_ST[k];
-      /* Hai cột ngoài cùng của ô sheet KHÔNG phải mái: đó hàng rào, cột biển
-         hay gốc cây thấp hơn mái cả nửa ô, nối vào là ra hai vệt tuyết chéo
-         treo lơ lửng trước mặt đường. Chỉ lấy dải liên tục dài nhất các mẫu
-         còn gần sống mái (<= đáy + 0.18). */
-      const lim = Math.min.apply(null, p) + .18;
-      let best = [-1, -1], cur = -1;
-      for (let j = 0; j <= p.length; j++) {
-        const ok = j < p.length && p[j] <= lim;
-        if (ok) { if (cur < 0) cur = j; }
-        else if (cur >= 0) { if (j - 1 - cur > best[1] - best[0]) best = [cur, j - 1]; cur = -1; }
-      }
-      if (best[1] - best[0] < 2) return;
-      /* tuyết NẰM TRÊN mặt mái nên dải trắng lệch xuống dưới đường bao
-         (trục nét ở y + th/2), không cắt đôi đường bao như vẽ nổi trên trời */
-      ctx.beginPath();
-      for (let j = best[0]; j <= best[1]; j++) {
-        const x = dx + dw * (j + .5) / p.length, y = dy + dh * p[j] + th * .5;
-        if (j === best[0]) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.lineWidth = th; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,255,255,' + (.72 + .24 * c) + ')'; ctx.stroke();
-      ctx.lineWidth = 1.2; ctx.strokeStyle = WX_ICE + (.3 + .3 * c) + ')'; ctx.stroke();
+  /* 1. phủ nền vỉa hè + mặt đường */
+  wxSnowFilm(W0, W1, c);
+  /* 2. dải tuyết chân tường 9 căn (đế sprite y=270 → chân tường 272) */
+  if (hasH) WX_ST_KEYS.forEach((k, i) => {
+    const cx = ST_HOUSE_X[i];
+    if (cx < W0 - 240 || cx > W1 + 240) return;
+    const w = sheetW(k, WX_ST_DH);
+    wxDriftRun(cx - w / 2, cx + w / 2, 272, 7 + 9 * c, .3 + .55 * c, 'wall');
+  });
+  /* 3. hàng rào bụi cây: dải chân 278 + mũ mềm trên đỉnh (cùng phép đặt chỗ
+         với drawStreetHedge game.js:3252 để tuyết khớp đúng từng bụi) */
+  if (hasH && typeof ST_BUSH !== 'undefined' && ST_BUSH && ST_BUSH.length) {
+    ST_HOUSE_X.forEach((cx, i) => {
+      const mid = i ? (cx + ST_HOUSE_X[i - 1]) / 2 : cx - 170;
+      [[mid - 30, 0], [mid + 34, 1]].forEach(([bx, o]) => {
+        const bk = ST_BUSH[(i + o) % ST_BUSH.length], bh = 22 + ((i + o) % 3) * 5;
+        const bw = sheetW(bk, bh);
+        wxDriftRun(bx - bw / 2, bx + bw / 2, 278, 5 + 7 * c, .28 + .5 * c, 'bush');
+        wxPile(bx, 278 - bh + 3, bw * .34, (3 + 3.4 * c) * .5, .3 + .5 * c);
+      });
     });
   }
-  /* nóc xe đang chạy + xe nạn + đầu cột đèn */
+  /* 4. mép vỉa hè giáp lòng đường (dải bê tông y 346..352 của game.js:3427) */
+  wxDriftRun(W0, W1, 351, 6 + 8 * c, .26 + .58 * c, 'curb');
+  /* 5. MÁI Auto-Contour — mặt nạ bake sẵn của từng kiểu nhà, vẽ 1:1 theo nhà */
+  if (hasH) WX_ST_KEYS.forEach((k, i) => {
+    const cx = ST_HOUSE_X[i];
+    if (cx < W0 - 240 || cx > W1 + 240) return;
+    const m = wxRoofMask(k); if (!m) return;
+    const dx = cx - m.w / 2, dy = 270 - WX_ST_DH - WX_PAD;
+    ctx.globalAlpha = .22 + .78 * c;
+    ctx.drawImage(m.cv, dx, dy, m.w, m.h);
+    /* tuyết dày lên theo cover: vẽ lại lệch xuống 2.5px nên mépบน vẫn dính
+       sống mái, chỉ phần bụng đầy thêm — không bao giờ hở khe như dải ngang */
+    if (c > .45) { ctx.globalAlpha = (c - .45) * .9; ctx.drawImage(m.cv, dx, dy + 2.5, m.w, m.h); }
+    ctx.globalAlpha = 1;
+  });
+  /* 6. nóc xe đang chạy + trụ đèn (đầu đèn + chân trụ) */
   if (typeof TRAFFIC !== 'undefined') TRAFFIC.forEach(v => {
     if (v.x < W0 || v.x > W1) return;
     const dw = (typeof sheetW === 'function' ? sheetW(v.k, v.h) : 40) * .46;
@@ -531,10 +814,10 @@ function wxSnowStreet(camX, VW) {
   });
   if (typeof ST_LAMPS !== 'undefined') ST_LAMPS.forEach(L => {
     if (L[0] < W0 || L[0] > W1) return;
-    ctx.fillStyle = 'rgba(255,255,255,' + (.4 + .5 * c) + ')';
-    ctx.beginPath(); ctx.ellipse(L[0], 470 - L[2] - 2, 9 + 4 * c, 3 + 3 * c, 0, 0, 6.283); ctx.fill();
+    wxPile(L[0], 470 - L[2] + 3, 9 + 4 * c, (2.6 + 2.6 * c) * .5, .42 + .5 * c);
+    wxDriftRun(L[0] - 15, L[0] + 15, 472, 5 + 6 * c, .3 + .5 * c, 'lamp');
   });
-  /* dấu chân */
+  /* 7. dấu chân (giữ nguyên) */
   WX.prints.forEach(p => {
     const a = Math.max(0, 1 - p.age / 3);
     ctx.fillStyle = WX_ICE + (a * .5) + ')';
@@ -1390,6 +1673,127 @@ function wxAmbience(dt) {
   } catch (e) {}
 }
 
+/* ---------- 4g. V58+V59: VẬT PHẨM CẦM TAY CỦA NPC THEO THỜI TIẾT ---------- */
+/* Bốn sheet bake từ ảnh nền trắng: mỗi ô 112x104, nét vẽ nằm trong hàng
+   6..101 vì bakeCells neo ĐÁY nét ở foot-1 = 101 và chừa cao nhất 96 hàng.
+   Biết trước đáy nét luôn ở hàng 101 nên chỉ cần MỘT hằng số để ghim món đồ
+   vào đúng bàn tay — khỏi đọc pixel lúc chạy (Chrome chặn getImageData trên
+   file://, xem §4c). Riêng ô dù: mái ô kết thúc ở hàng 55 (đo row-width của
+   baked/npc_rain_umbrellas.png: 3px finial → 83px tán → 3px cán → móc câu từ
+   hàng 91), nên khoảng 55→101 = 46 hàng chính là chiều dài cán cầm. */
+const WX_HOLD = {
+  rain: { img: 'npcRainUmbrellas', cols: 4 },
+  sun: { img: 'npcSunItems', cols: 3 },
+  matrix: { img: 'npcMatrixItems', cols: 3 },
+  /* V59: sheet Noel cùng khuôn ô 112x104 / nét cao 96 neo đáy dòng 102 nên
+     toàn bộ công thức ghim bàn tay dưới đây dùng chung, không cần nhánh riêng. */
+  snow: { img: 'npcXmasItems', cols: 4 }
+};
+const WX_HOLD_BOT = 101;      // hàng ĐÁY nét trong ô bake (luôn cố định)
+const WX_UMB_CAN = 55;        // hàng đáy TÁN dù → 46 hàng cán + móc câu
+
+/* NPC NGƯỜI: dân đi bộ a0..a39 (game.js:7984) + chủ tiệm/role có tên trong
+   IZ_NAMES. Thú (thỏ/mèo/bồ câu/khủng long) vẽ bằng hàm riêng ở bunnies.js +
+   critters.js, không đi qua drawChibi → tự nhiên không bị gắn đồ. */
+function wxHoldHuman(r) {
+  if (typeof r !== 'string' || r === 'p') return false;
+  if (/^a\d{1,2}$/.test(r)) return true;
+  return typeof IZ_NAMES !== 'undefined' && !!IZ_NAMES[r];
+}
+
+/* FNV-1a: cùng một NPC luôn ra cùng một kiểu món đồ, không lật bài giữa hai
+   khung hình (đó là lý do không dùng Math.random hay toạ độ đang chạy). */
+function wxHash32(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+const WX_HOLD_STYLE = {};
+function wxHoldStyle(r, m) {
+  const k = r + '|' + m + '|' + S.scene;
+  const st = WX_HOLD_STYLE[k];
+  if (st) return st;
+  const H = WX_HOLD[m], h = wxHash32(k);
+  const f = (h % 1000) / 1000, g = ((h >>> 10) % 1000) / 1000;
+  let o;
+  if (m === 'rain') {
+    /* 26..29.5px tính từ đáy tán xuống móc câu → tán dù cao hiển thị 28-32px
+       đúng yêu cầu, và móc câu rơi đúng ngang tay (y+14). */
+    const span = 26 + f * 3.5;
+    o = { idx: h % H.cols, cols: H.cols, s: span / (WX_HOLD_BOT - WX_UMB_CAN), off: 6 + g * 2, gy: 14 };
+  } else {
+    /* Noel (V59) cao hiển thị 17-21px, nắng/matrix (V58) 16-20px. ô bake cao
+       đúng 96 hàng nét → s = dh/96 là hệ số co duy nhất, dh cũng dùng lại cho
+       bán kính quầng sáng/khói bên dưới nên mọi kích thước phụ theo món đồ. */
+    const idx = h % H.cols;
+    const dh = (m === 'snow' ? 17 : 16) + f * 4;
+    o = { idx: idx, cols: H.cols, s: dh / 96, dh: dh, off: 7 + g * 2, gy: 16,
+          warm: m === 'snow' && (idx === 1 || idx === 2),
+          steam: m === 'snow' && idx === 1,
+          seed: ((h >>> 16) % 1000) / 1000 };
+  }
+  WX_HOLD_STYLE[k] = o;
+  return o;
+}
+
+/* V59: hơi ấm toả ra từ món Noel. wxGlowImg() đã bake radial một lần (§0) nên
+   mỗi NPC chỉ tốn 2-5 drawImage, không createRadialGradient mỗi frame.
+   Toạ độ đề trong phép translate/scale của wxHoldDraw → quầng sáng lật theo
+   hướng nhìn và nhún theo bước chân đúng như món đồ. */
+function wxHoldWarm(st) {
+  const dh = st.dh, cx = st.off;
+  const lantern = st.idx === 2;
+  const cy = st.gy - dh * (lantern ? .52 : .7);   // tim đèn / miệng cốc
+  const pulse = lantern ? .86 + Math.sin(Date.now() / 430 + st.seed * 6.283) * .14 : 1;
+  ctx.globalAlpha = .18 * pulse;
+  const gr = dh * (lantern ? 2.0 : 1.55);
+  ctx.drawImage(wxGlowImg('255,188,92'), cx - gr / 2, cy - gr / 2, gr, gr);
+  if (!st.steam) { ctx.globalAlpha = 1; return; }
+  /* 3 làn khói li ti: pha chạy theo đồng hồ, mỗi làn bốc lên ~1dh rồi tan giữa
+     vòng đời → không mảng hạt, không cấp phát, đứng yên vẫn thấy hơi nóng. */
+  const t = Date.now() / 900;
+  const puff = wxGlowImg('255,246,228');
+  for (let i = 0; i < 3; i++) {
+    const ph = (t + i / 3 + st.seed) % 1;
+    const rr = dh * (.15 + ph * .3);
+    ctx.globalAlpha = Math.sin(ph * Math.PI) * .26;
+    ctx.drawImage(puff,
+      cx + Math.sin(ph * 4.6 + i * 2.1 + st.seed * 6.283) * dh * .18 - rr,
+      st.gy - dh * .95 - ph * dh * .9 - rr * 2, rr * 2, rr * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* Vẽ SAU thân nhân vật (xem wrapper §7): tán dù che lên đỉnh đầu, cán nằm
+   trước ngực → trông như NPC đang cầm thật, không phải đội dù sau lưng.
+   Mượn nguyên công thức nhún/lật của reskin.js:37 nên đồ rung theo bước chân
+   và quay sang phía NPC đang nhìn; toạ độ đề trong phép translate(-camX) và
+   ma trận zoom của engine → tự đúng khi cuộn phố hay phóng 2.0x. */
+function wxHoldDraw(x, y, r) {
+  const m = S.weather, H = WX_HOLD[m];
+  if (!H || !wxHoldHuman(r)) return;
+  if (S.scene !== 'WORLD' && S.scene !== 'STREET') return;
+  const img = (typeof IMG !== 'undefined') ? IMG[H.img] : null;
+  if (!(img && img.width && img.height)) return;
+  const st = wxHoldStyle(r, m);
+  const cw = img.width / st.cols, ch = img.height;
+  const A = window._amb;
+  const moving = A ? A.moving : false;
+  const ph = (A ? A.ph : 0) * 0.32;
+  const dir = A ? (A.dir || 1) : 1;
+  const bob = moving ? Math.abs(Math.sin(ph)) * 2.2 : Math.sin(Date.now() / 600 + x) * 0.8;
+  const wc = cw * st.s, hc = ch * st.s;
+  ctx.save();
+  ctx.translate(x + 10, y - bob);
+  if (dir > 0) ctx.scale(-1, 1);
+  try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+  if (st.warm) wxHoldWarm(st);
+  ctx.drawImage(img, st.idx * cw, 0, cw, ch,
+                st.off - wc / 2, st.gy - WX_HOLD_BOT * st.s, wc, hc);
+  ctx.restore();
+}
+
 /* ---------- 5. NHẠC NỀN RIÊNG THEO CHẾ ĐỘ THỜI TIẾT (V56) ---------- */
 /* 'sun' cố tình KHÔNG có trong bảng: nắng đẹp thì để bgm.mp3 của thành phố chạy
    như cũ. Mỗi track mang luôn phần trạng thái của nó (wxBgmTrk khởi tạo lazy)
@@ -1694,6 +2098,17 @@ if (typeof drawChibi === 'function') {
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.fill();
       });
     } catch (e) {}
+  };
+}
+
+/* V58: đồ cầm tay vẽ NGAY SAU thân của chính NPC đó trong cùng một lần gọi
+   drawChibi → xếp lớp đúng (người đi sau che được dù người đi trước), không
+   cần đụng vào depth sort của reskin.js:101. */
+if (typeof drawChibi === 'function') {
+  const _wxOldChibiHold = drawChibi;
+  drawChibi = function (x, y, r) {
+    _wxOldChibiHold.apply(this, arguments);
+    try { wxHoldDraw(x, y, r); } catch (e) {}
   };
 }
 

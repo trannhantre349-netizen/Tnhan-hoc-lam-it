@@ -540,6 +540,31 @@ async function bakeWisp(srcRel, outRel, cols, rows, CW, CH, blurR) {
      704x384 nên runtime cắt bằng cw = img.width / 2, ch = img.height / 2. */
   await bakeWisp('assets/img/cloud_wisps.png', 'assets/img/baked/cloud_wisps.png',
     2, 2, 352, 192, 2);
+  /* V58: 3 SHEET VẬT PHẨM CẦM TAY CỦA NPC (1344x756, WebP lossy mang đuôi .png)
+     — ô ra 112x104, nét cao 96px neo ĐÁY tại dòng 102. Đáy nét chính là TUẦN
+     TỰ: ô = cán dù cong, món = đáy ly que / cán quạt / đế bảng — nên runtime
+     chỉ cần hạ đáy sprite xuống điểm bàn tay, không phải dò bbox.
+     bakeCells chứ không bake(): biggestBlob() sẽ cắt rời mảnh vỡ quanh khối dữ
+     liệu và que kem khỏi cốc. Dải cột đo từ profile mực (tools/_v58_probe.cjs):
+       ô dù 48..332 | 368..653 | 689..974 | 1011..1296 -> lưới ĐỀU 336px, cắt 336/672/1008
+       nắng 132..403 | 567..776 | 952..1213            -> lưới ĐỀU 448px, cắt 448/896
+       matrix 74..458 | ~913 | 964..1237               -> LỆCH (món 1 tràn qua 448),
+                                          cắt theo khe trắng: 488 (459..516) và 940 (914..963)
+     fitH=96 đồng cao từng món để weather-noel.js nhân một hệ số duy nhất. */
+  await bakeCells('assets/img/npc_rain_umbrellas.png', 'assets/img/baked/npc_rain_umbrellas.png',
+    [[0, 335], [336, 671], [672, 1007], [1008, 1343]], 112, 104, 102, 96);
+  await bakeCells('assets/img/npc_sun_items.png', 'assets/img/baked/npc_sun_items.png',
+    [[0, 447], [448, 895], [896, 1343]], 112, 104, 102, 96);
+  await bakeCells('assets/img/npc_matrix_items.png', 'assets/img/baked/npc_matrix_items.png',
+    [[0, 487], [488, 939], [940, 1343]], 112, 104, 102, 96);
+  /* V59: SHEET ĐỒ CẦM TAY NOEL (1344x756, WebP lossless mang đuôi .png) — cùng
+     khuôn ô 112x104 / nét cao 96 neo đáy dòng 102 với 3 sheet V58 nên
+     weather-noel.js dùng chung một công thức ghim vào bàn tay. Profile mực
+     (tools/_v59_probe.cjs): 119..267 | 406..629 | 735..930 | 1047..1256 — bốn
+     dải nằm GỌN trong lưới đều 336px (cắt 336/672/1008), không phải cắt theo
+     khe trắng như matrix. Chiều cao nguồn 227..261px → fitH=96 đồng bộ 4 món. */
+  await bakeCells('assets/img/npc_xmas_items.png', 'assets/img/baked/npc_xmas_items.png',
+    [[0, 335], [336, 671], [672, 1007], [1008, 1343]], 112, 104, 102, 96);
   const bg = await readRGBA(path.join(ROOT, 'assets/img/hell_bg.png'));
   const bgPng = new PNG({ width: bg.w, height: bg.h });
   bgPng.data = Buffer.from(bg.d);

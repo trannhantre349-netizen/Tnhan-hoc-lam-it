@@ -166,10 +166,26 @@ const ASSETS = {
      trang trí (loadOne không chặn assetsReady). */
   wSunnyProps: 'assets/img/baked/weather_sunny_props.png?v=1',
   wRainProps: 'assets/img/baked/weather_rain_props.png?v=1',
-  wMatrixProps: 'assets/img/baked/weather_matrix_props.png?v=1'
+  wMatrixProps: 'assets/img/baked/weather_matrix_props.png?v=1',
+  /* V58: 3 BỘ VẬT PHẨM CẦM TAY CỦA NPC — nguồn 1344x756 nền trắng, sheet ra
+     ô 112x104, nét cao 96px và ĐÁY nét nằm ngay hàng 101 (đầu cán dù cong, đáy
+     ly trà sữa, cán quạt, đế bảng...). Nghĩa là ĐÁY SPRITE = BÀN TAY NPC, runtime
+     chỉ cần hạ đáy ô xuống điểm cầm, không dò bbox:
+       npcRainUmbrellas c0 Ô đỏ-trắng · c1 Ô xanh dương · c2 Ô vàng · c3 Ô tím
+       npcSunItems      c0 Trà sữa đá  · c1 Kem que      · c2 Quạt cầm tay
+       npcMatrixItems   c0 Bảng holo   · c1 Máy quét lượng tử · c2 Khối dữ liệu
+     V59 thêm bộ Noel:
+       npcXmasItems     c0 Gậy kẹo     · c1 Cốc ca cao nóng  · c2 Đèn lồng     · c3 Hộp quà
+     Runtime cắt cw = img.width / (hàng có 4 hoặc 3 cột). Mẫu nào cho NPC nào do
+     weather-noel.js băm theo chỉ số NPC (ổn định giữa các frame), và chỉ NPC
+     NGƯỜI ở WORLD/STREET mới cầm — thiếu ảnh thì NPC đi tay không, không lỗi. */
+  npcRainUmbrellas: 'assets/img/baked/npc_rain_umbrellas.png?v=1',
+  npcSunItems: 'assets/img/baked/npc_sun_items.png?v=1',
+  npcMatrixItems: 'assets/img/baked/npc_matrix_items.png?v=1',
+  npcXmasItems: 'assets/img/baked/npc_xmas_items.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -385,6 +401,12 @@ function loadOne(src) {
   loadOne(ASSETS.wSunnyProps).then(im => { IMG.wSunnyProps = im; });
   loadOne(ASSETS.wRainProps).then(im => { IMG.wRainProps = im; });
   loadOne(ASSETS.wMatrixProps).then(im => { IMG.wMatrixProps = im; });
+  /* V58+V59: 4 bộ vật phẩm cầm tay của NPC (46KB-90KB mỗi sheet) — cũng nạp NGOÀI
+     jobs vì chỉ WORLD/STREET mới vẽ và NPC đi tay không khi ảnh chưa về. */
+  loadOne(ASSETS.npcRainUmbrellas).then(im => { IMG.npcRainUmbrellas = im; });
+  loadOne(ASSETS.npcSunItems).then(im => { IMG.npcSunItems = im; });
+  loadOne(ASSETS.npcMatrixItems).then(im => { IMG.npcMatrixItems = im; });
+  loadOne(ASSETS.npcXmasItems).then(im => { IMG.npcXmasItems = im; });
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

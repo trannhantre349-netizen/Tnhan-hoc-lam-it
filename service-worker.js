@@ -12,7 +12,33 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
-/* v1.115 (V56): NHẠC NỀN RIÊNG THEO CHẾ ĐỘ THỜI TIẾT. Thêm
+/* v1.118 (V59): ĐỒ CẦM TAY GIÁNG SINH CHO NPC KHI TUYẾT RƠI. Thêm sheet baked
+   npc_xmas_items.png (1x4: gậy kẹo · cốc ca cao nóng · đèn lồng · hộp quà, nguồn
+   WebP lossless 1344x756 nền trắng, bakeCells ô 112x104 nét cao 96 ĐÁY tại dòng
+   102 — cùng khuôn 3 sheet V58) và mở rộng WX_HOLD trong js/weather-noel.js cho
+   mode snow: 1 món/NPC theo hash cố định, cao hiển thị 17-21px neo bàn tay
+   (x+10±8, y+16), nhún theo bob + lật theo dir. Riêng cốc ca cao (cột 2) và đèn
+   lồng (cột 3) thêm quầng sáng vàng ấm bake 1 lần (alpha ~0.18) + làn khói ấm li
+   ti bay lên. Giữ nguyên quy tắc loại trừ V58: không gắn cho r==='p', động vật,
+   trong nhà hay Khu 3/4/5/6. */
+/* v1.117 (V58): VẬT PHẨM CẦM TAY CHO NPC THEO THỜI TIẾT. Thêm 3 sheet baked
+   (npc_rain_umbrellas.png 4 ô dù · npc_sun_items.png trà sữa/kem/quạt ·
+   npc_matrix_items.png bảng holo/máy quét/khối dữ liệu, nguồn WebP 1344x756 nền
+   trắng, bakeCells ô 112x104 nét cao 96px ĐÁY tại dòng 102) và logic mới trong
+   js/weather-noel.js: bọc drawChibi(), chỉ NPC NGƯỜI ở WORLD + STREET (bỏ nhân
+   vật r==='p', bỏ thỏ/mèo/bồ câu/khủng long, bỏ Khu 3/4/5/6), mẫu vật chọn ổn
+   định bằng hash tên+chỉ số NPC, lật theo dir + nhún theo bob, neo ĐÁY sprite
+   đúng bàn tay nên khớp cả khi camera zoom 2.0× và cuộn _camX. */
+/* v1.116 (V57): SỬA TUYẾT PHỦ MÁI & VỈA HÈ PHỐ NGOÀI trong js/weather-noel.js.
+   Xoá thanh tuyết kẻ ngang trên nóc 9 căn (polyline WX_ST + lọc "dải gần sống
+   mái") → thay bằng mặt nạ AUTO-CONTOUR: quét kênh alpha ô sprite trong sheet
+   street_assets/street_assets_extra lấy biên mái từng cột, bỏ cột anten mảnh,
+   clamp vách đứng, trọng số theo độ dốc mặt ngửa trời, bake 1 canvas/mỗi kiểu
+   nhà rồi drawImage 1:1 theo ST_HOUSE_X trong translate(-camX) (đúng lưới
+   game.js:3407: dh 172, đế 270). Vỉa hè đổi từ đốm tròn rời sang dải tuyết đọng
+   tile tuần hoàn bám chân tường 272, chân+mũ bụi cây 278, mép vỉa hè 351 và chân
+   trụ đèn; dày lên theo snowCover, giữ nguyên dấu chân. Không thêm asset nào.
+   v1.115 (V56): NHẠC NỀN RIÊNG THEO CHẾ ĐỘ THỜI TIẾT. Thêm
    assets/sfx/rain_bgm.mp3 + assets/sfx/matrix_bgm.mp3 vào PRECACHE; khối nhạc
    trong js/weather-noel.js chuyển từ một đường Noel cứng thành bảng track theo
    S.weather (snow=xmas, rain=rain_bgm, matrix=matrix_bgm, sun=không track nào
@@ -59,7 +85,7 @@
    tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
    Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
    và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
-const CACHE_NAME = 'it-game-v1.115';
+const CACHE_NAME = 'it-game-v1.118';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -189,6 +215,20 @@ const PRECACHE = [
   './assets/img/baked/weather_sunny_props.png?v=1',
   './assets/img/baked/weather_rain_props.png?v=1',
   './assets/img/baked/weather_matrix_props.png?v=1',
+  // --- V58: 3 BỘ VẬT PHẨM CẦM TAY NPC (ô dù 4 cột · món nắng 3 cột · món matrix
+  //     3 cột). Nguồn WebP lossy 1344x756 mang đuôi .png, nền trắng thuần →
+  //     flood-fill 4 biên của TỪNG Ô + feather 2px, bbox HỢP NHẤT (bakeCells), co
+  //     nét về cao 96px, ô ra 112x104 neo ĐÁY nét tại dòng 102 → đáy sprite trùng
+  //     bàn tay NPC. Sheet ra 448x104 / 336x104 / 336x104.
+  //     Bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/npc_rain_umbrellas.png?v=1',
+  './assets/img/baked/npc_sun_items.png?v=1',
+  './assets/img/baked/npc_matrix_items.png?v=1',
+  // --- V59: SHEET ĐỒ CẦM TAY NOEL (gậy kẹo · cốc ca cao · đèn lồng · hộp quà,
+  //     1 hàng x 4 cột). Cùng khuôn bakeCells 112x104 / nét cao 96 neo đáy dòng
+  //     102 với 3 sheet V58 → weather-noel.js dùng chung công thức ghim bàn tay.
+  //     Bake: node tools/bake-hell.cjs ---
+  './assets/img/baked/npc_xmas_items.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy
