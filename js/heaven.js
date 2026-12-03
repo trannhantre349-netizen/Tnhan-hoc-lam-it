@@ -838,6 +838,11 @@ function hvScene() {
        IT HEAVEN và 2 tháp server đều có sẵn trong ảnh. Bỏ hẳn gradient bầu trời,
        mây bezier, cáp neon và cổng vẽ tay bằng Canvas. */
     ctx.drawImage(bg, 0, 0, 960, 600);
+    /* V62: nền mây trắng loá khiến Kiếm Tu/Tiên Nữ và thỏ chìm mất. Phủ một
+       lớp lam-tím hoàng hôn lên RIÊNG ẢNH NỀN (vẽ trước trạm + nhân vật) nên
+       HUD, nhãn [E] và bảng tên không bị giảm tương phản theo. */
+    ctx.fillStyle = 'rgba(16,26,64,.24)';
+    ctx.fillRect(0, 0, 960, 600);
     HV_PCS.forEach((pc, i) => hvStationGlow(pc, t, act(i)));
   } else {
     /* ảnh 404 / chưa kịp nạp → quay về bộ vẽ vector cũ, tuyệt đối không crash */

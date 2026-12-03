@@ -68,11 +68,18 @@ const XX_STATIONS = [
 ];
 XX_STATIONS.forEach(s => { if (!s.act) s.ca = false; });
 
-/* Cổng Trận Pháp Phi Thăng ở KHU 1 (WORLD): khoảng sân thoáng bên phải Học
-   Viện CCNA — tràn về phía phải đài phun nước (kết thúc x=552), dưới vạch đáp
-   trực thăng LU_PAD (y 45..174) và trên khối va chạm NOC (bắt đầu y=425).
-   y = ĐIỂM CHÂN của vòm trận. */
-const XX_GATE = { x: 600, y: 385, r: 56, h: 150 };
+/* V63: cổng rời KHU 1 sang PHỐ NGOÀI. x = THẾ GIỚI (STREET cuộn ngang, world
+   2880px), y = ĐIỂM CHÂN. Dải cỏ 458..600 là nơi duy nhất đi bộ tới được
+   (SCENE_WALK.STREET.maxY 545 → chân tối đa 575). 1670 là hành lang trống giữa
+   bụi tròn @1560 (chân 590) và cột điện @1780 (chân 592): hai vật đó RỘNG hơn
+   cổng nên đứng ngoài nét cổng, không bị cổng đè lên. Trụ đèn @1700 chân 470 và
+   thông @1600 chân 530 nằm SAU cổng nên cổng che chúng là đúng phối cảnh.
+   Cách Cổng Địa Ngục (2620) 950px và cách lối về WORLD ở đầu phố ~1600px. */
+const XX_GATE = { x: 1670, y: 535, r: 60, h: 150 };
+/* Nét thật của baked/xianxia_gate.png (đo bằng tools/bake-hell.cjs V62) — ảnh
+   1024x1024, lề trong suốt 4 phía. Neo theo NÉT nên chân cổng rơi đúng mặt sân
+   dù ảnh chừa lề, y hệt HV_GATE_INK của Cổng Thiên Đàng. */
+const XX_GATE_INK = { w: 782, h: 858, x: 122, y: 90 };
 
 /* Cảnh giới — thăng bằng mỗi lần vượt ải Độ Kiếp. KHÔNG nằm trong S: applySave()
    xoá mọi key lạ của file save nên tiến trình Tu Tiên có chỗ riêng. */
@@ -314,7 +321,11 @@ function xxFxDraw(g) {
       g.globalCompositeOperation = 'source-over';
     } else {
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = p.kind === 1 ? 'rgba(110,245,205,' + (.62 * a).toFixed(3) + ')'
+      /* V62: đốm linh khí sinh ngay trên mặt sân rồi cộng sáng 'lighter' thành
+         dải trắng loá che mất chân nhân vật — dưới y 410 (trọn dải đi bộ) chỉ
+         còn 55% độ chói, trên cao vẫn giữ nguyên vì nền trời tối. */
+      const dq = (p.kind === 1 && p.y > 410) ? .55 : 1;
+      g.fillStyle = p.kind === 1 ? 'rgba(110,245,205,' + (.62 * a * dq).toFixed(3) + ')'
                                  : 'rgba(255,226,120,' + (.7 * a).toFixed(3) + ')';
       g.beginPath(); g.arc(p.x, p.y, p.r * (.5 + a * .8), 0, 6.2832); g.fill();
       g.globalCompositeOperation = 'source-over';
@@ -423,6 +434,87 @@ function xxPortalDraw(g, x, y, t) {
   g.restore();
 }
 
+/* ---------- 8b. SƠN MÔN Ở PHỐ NGOÀI (ảnh baked V62) ---------- */
+/* Vẽ theo NÉT chứ không theo cả khung: k = cao-nét-muốn-có / cao-nét-thật, suy
+   ra ô vẽ của CẢ ẢNH nên bậc thang rơi đúng mặt sân dù ảnh chừa lề trong.
+   ẢNH GỐC 1024² co xuống ~179² mỗi lần vẽ tốn ~3ms/frame (imageSmoothingQuality
+   'high' resample 1 triệu điểm ảnh, mà drawSprite('p') còn bị weather-noel gọi
+   HAI lần mỗi khung) → bake một lần vào canvas phụ rồi blit nguyên số nguyên. */
+let XX_GATE_CV = null, XX_GATE_K = 0;
+function xxGateSprite(g, x, feetY) {
+  const im = IMG.xianxiaGate;
+  if (!im || !im.width) return false;
+  const k = XX_GATE.h / XX_GATE_INK.h;
+  if (!XX_GATE_CV || XX_GATE_K !== k) {
+    const cw = Math.max(1, Math.ceil(im.width * k)), ch = Math.max(1, Math.ceil(im.height * k));
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const cg = c.getContext('2d');
+    try { cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high'; } catch (e) {}
+    cg.drawImage(im, 0, 0, cw, ch);
+    XX_GATE_CV = c; XX_GATE_K = k;
+  }
+  const left = Math.round(x - (XX_GATE_INK.x + XX_GATE_INK.w / 2) * k);
+  const top = Math.round(feetY - (XX_GATE_INK.y + XX_GATE_INK.h) * k);
+  g.drawImage(XX_GATE_CV, left, top);
+  return true;
+}
+/* Hạt linh khí vàng–ngọc bay quanh cổng: xen kẽ hai tông, trôi lên chậm và
+   dao động theo sin, tan dần trước khi tới nóc. */
+function xxGateMotes(g, x, feetY, t) {
+  const wGate = XX_GATE_INK.w * (XX_GATE.h / XX_GATE_INK.h);
+  for (let i = 0; i < 12; i++) {
+    const cyc = ((t * 0.1 + i / 12) % 1);
+    const gx = x + Math.sin(i * 1.9 + t * 0.62) * (wGate * 0.5) * (0.3 + cyc * 0.55);
+    const gy = feetY - 6 - cyc * (XX_GATE.h * 1.15);
+    const a = 0.7 * Math.sin(Math.PI * cyc);
+    g.fillStyle = (i % 3 === 0)
+      ? 'rgba(245,158,11,' + a.toFixed(3) + ')'
+      : 'rgba(110,231,183,' + a.toFixed(3) + ')';
+    g.beginPath(); g.arc(gx, gy, Math.max(0.6, 2.6 - cyc * 1.4), 0, 6.2832); g.fill();
+  }
+}
+/* Cổng STREET: ảnh Sơn Môn + vòng trận dưới chân. Vẽ bằng toạ độ THẾ GIỚI nên
+   chỉ gọi được bên trong khối translate(-camX) của drawStreet. Hai NHÃN chuyển
+   ra xxGateLabel (lớp phủ màn hình) để nhân vật đi trước không che chữ.
+   Rơi về trụ ngọc vector khi ảnh chưa nạp xong (mất file / cache cũ) để [E]
+   luôn tới được. */
+function xxGateStreet(g, t) {
+  const x = XX_GATE.x, y = XX_GATE.y + 2;
+  if (!xxGateSprite(g, x, y)) { xxGateArt(g, x, y, t, XX_GATE.h, ''); return; }
+  const p = .5 + Math.sin(t * 2.1) * .5;
+  g.fillStyle = 'rgba(45,212,191,' + (.09 + p * .06).toFixed(3) + ')';
+  g.beginPath(); g.ellipse(x, y, 50, 15, 0, 0, 6.2832); g.fill();
+  g.strokeStyle = 'rgba(214,255,244,' + (.34 + p * .24).toFixed(3) + ')';
+  g.lineWidth = 2; g.setLineDash([9, 7]); g.lineDashOffset = -t * 16;
+  g.beginPath(); g.ellipse(x, y, 50, 15, 0, 0, 6.2832); g.stroke();
+  g.setLineDash([]); g.lineDashOffset = 0;
+  xxGateMotes(g, x, y, t);
+}
+/* Cổng có đáng vẽ frame này không — cắt theo mép khung nhìn thật của phố. */
+function xxGateOnScreen() {
+  const sx = XX_GATE.x - (window._camX || 0);
+  const vw = (typeof vsLogicalW === 'function') ? vsLogicalW() : 960;
+  return sx > -XX_GATE.h && sx < vw + XX_GATE.h;
+}
+/* Hai nhãn cổng vẽ ở lớp phủ MÀN HÌNH (sau drawStreet đã nhả translate) vì
+   game.js render STREET rồi return sớm (game.js:3653) — khối vẽ nhãn targetAct
+   của engine KHÔNG chạy ở Khu phố, và vẽ trong lớp depth-sort thì nhân vật đi
+   trước sẽ che mất chữ. Khuôn y hệt hlGatePrompt bên js/hell.js. */
+function xxGateLabel() {
+  if (S.scene !== 'STREET' || typeof hvCap !== 'function' || !xxGateOnScreen()) return;
+  const g = ctx, t = Date.now() / 1000;
+  const sx = XX_GATE.x - (window._camX || 0);
+  const fy = XX_GATE.y + 2;
+  /* đỉnh NÉT mực (không phải đỉnh khung ảnh): đúng công thức neo của xxGateSprite. */
+  const k = XX_GATE.h / XX_GATE_INK.h;
+  const top = fy - (XX_GATE_INK.y + XX_GATE_INK.h) * k;
+  const nameY = top - 44, eY = top - 24 + Math.sin(t * 3.4) * 1.6;
+  if (targetAct && targetAct.t === 'to_xianxia')
+    hvCap(g, sx, eY, '[E] ☯️ PHI THĂNG TÔNG MÔN TU TIÊN',
+      { h: 18, pad: 20, bg: 'rgba(250,204,21,.95)', fg: '#3b2f10', rim: 'rgba(120,80,0,.9)', blur: 10 });
+  else hvCap(g, sx, nameY, '☯️ CỔNG TU TIÊN', { h: 16, pad: 14 });
+}
+
 /* ---------- 9. TRẠM: vẽ + bảng hiệu ---------- */
 function xxStArt(g, s, t) {
   const feetY = s.y + 2;
@@ -509,8 +601,9 @@ function xxFoxTick(dt) {
 }
 function xxQiTick(dt) {
   const cam = window._camX || 0;
-  /* linh khí tụ khắp đại lộ: mặt sân luôn có đốm bay lên */
-  if (Math.random() < dt * 16)
+  /* linh khí tụ khắp đại lộ: mặt sân luôn có đốm bay lên. V62 giảm mật độ
+     16→8/giây vì sân đã hạ chói nên cần thưa hạt hơn cho nền không bị hạt. */
+  if (Math.random() < dt * 8)
     xxQi(cam + Math.random() * XX_VIEW_W, XX_FEET_BOT + 4 - Math.random() * 30);
   /* hoa đào rơi trước mắt người chơi dày hơn nền */
   if (Math.random() < dt * 9) xxPetal(cam + Math.random() * XX_VIEW_W, -12);
@@ -696,15 +789,21 @@ function xxEnter() {
       'Đại lộ mây 2500px · Luyện Đan · Độ Kiếp thăng cảnh giới (' + xxRealm() + ') · Bái kiến Chưởng Môn', 'green');
   try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
 }
-function xxWorld() {
-  S.scene = 'WORLD';
-  window._camX = 0;
-  /* Đặt chân ngay DƯỚI cổng phi thăng ở quảng trường, cách hẳn lõi [E] của
-     cổng (62px) để không bị bấm nhảy lại Khu 7 ngay khi vừa về. */
-  S.p.x = XX_GATE.x - 10; S.p.y = XX_GATE.y + 62 - 30;
+/* HẠ SƠN Xuống PHỐ NGOÀI (V63 — cổng không còn ở Khu 1). Sao y hệt hlStreet():
+   world 2880, khung nhìn vsLogicalW() → camera CANH GIỮA cổng, S.p.x là HỆ MÀN
+   HÌNH nên phải trừ cam. Chân người đáp tại XX_GATE.y + 30 (ngay TRƯỚC bậc cổng
+   28px) — trong tầm [E] nhưng ngoài lõi 40px, và exitCd 0.4s chặn cú bấm [E]
+   còn dính tay từ Khu 7 nhảy ngược lại cổng. */
+function xxStreet() {
+  S.scene = 'STREET';
+  const vw = xxBackW(), camMax = Math.max(0, 2880 - vw);
+  const cam = Math.min(camMax, Math.max(0, XX_GATE.x - Math.round(vw / 2)));
+  window._camX = cam;
+  S.p.x = XX_GATE.x + 34 - 10 - cam;
+  S.p.y = XX_GATE.y - 2;
   S.p.moving = false;
-  XX_ST.st = ''; XX_ST.aura = 0; XX_FX.length = 0;
-  setZone('1. THÀNH PHỐ', 'Network City (World Map)');
+  XX_ST.st = ''; XX_ST.aura = 0; XX_FX.length = 0; XX_ST.exitCd = XX_EXIT_CD;
+  setZone('5. PHỐ NGOÀI', 'Phố Cài Win Dạo');
   if (typeof sfxPlay === 'function') sfxPlay('pop', .8);
   if (typeof beep === 'function') beep(320);
   try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
@@ -712,7 +811,7 @@ function xxWorld() {
 function xxLeave() {
   if (XX_CUT || S.scene !== 'XIANXIA') return;
   if (typeof openModalEl === 'function' && openModalEl()) return;
-  xxFade('🏙 ĐANG HẠ SƠN VỀ THÀNH PHỐ', xxWorld);
+  xxFade('🏙 ĐANG HẠ SƠN VỀ PHỐ NGOÀI', xxStreet);
 }
 
 /* MỔ KHOÁ TƯ THẾ — một đường ra duy nhất cho mọi cách bấm. */
@@ -843,6 +942,11 @@ function xxScene() {
   ctx.fillStyle = '#08161a'; ctx.fillRect(0, 0, XX_VIEW_W, XX_VIEW_H);
   /* Nền đã dựng 3201px → chỉ MỘT drawImage theo ô nguồn. */
   ctx.drawImage(prom, cam, 0, XX_VIEW_W, XX_VIEW_H, 0, 0, XX_VIEW_W, XX_VIEW_H);
+  /* V62: sân bạch ngọc trong ảnh nền trắng loá nên Kiếm Tu/Tiên Nữ bị chìm.
+     Lớp lọc ngọc bích trầm phủ RIÊNG NỀN (vẽ trước hào quang + trạm + nhân
+     vật) nên chữ nổi, bảng hiệu và HUD không bị xuống màu theo. */
+  ctx.fillStyle = 'rgba(8,28,32,.22)';
+  ctx.fillRect(0, 0, XX_VIEW_W, XX_VIEW_H);
 
   ctx.save(); ctx.translate(-cam, 0);
   const vis = x => x > cam - 300 && x < cam + XX_VIEW_W + 300;
@@ -992,11 +1096,13 @@ function xxUpdate(dt, now) {
     xxPrompt();
     return;
   }
-  /* CỔNG PHI THĂNG ở KHU 1 — WORLD không cuộn nên S.p.x là toạ độ màn hình. */
-  if (S.scene !== 'WORLD') return;
+  /* CỔNG PHI THĂNG ở PHỐ NGOÀI — S.p.x là hệ MÀN HÌNH (edge-scroll trừ dần vào
+     nó) nên khoảng cách tới cổng PHẢI cộng window._camX lại thành hệ THẾ GIỚI.
+     exitCd: 0.4s vừa hạ sơn xuống thì chưa gợi ý cổng, kẻo cú [E] rời Khu 7 còn
+     dính tay bật ngược lại vào cửa. */
+  if (S.scene !== 'STREET' || XX_ST.exitCd > 0) return;
   if (typeof anyCtlModalOpen === 'function' && anyCtlModalOpen()) return;
-  const cx = S.p.x + 10, cy = S.p.y + 30;
-  const dg = Math.hypot(cx - XX_GATE.x, cy - XX_GATE.y);
+  const dg = Math.hypot(xxWx() - XX_GATE.x, S.p.y + 30 - XX_GATE.y);
   if (dg < XX_GATE_CORE || (!targetAct && dg < XX_GATE.r))
     targetAct = { t: 'to_xianxia', txt: '[E] ☯️ PHI THĂNG TÔNG MÔN TU TIÊN' };
 }
@@ -1045,18 +1151,21 @@ function xxHookScroller() {
 }
 
 /* Hai việc MỘT wrapper:
-   • WORLD  → vẽ Cổng Trận Pháp Phi Thăng quanh nhân vật theo chiều sâu (đáy
-     vòm so với ĐIỂM CHÂN của người), y hệt cách mg-trends.js dựng trạm Mặt
-     Trăng/Thiên Đàng — không phải sửa danh sách vẽ của game.js.
+   • STREET → vẽ Cổng Sơn Môn QUANH nhân vật theo chiều sâu: so Đáy vòm cổng với
+     ĐIỂM CHÂN của người (y+30) rồi mới vẽ người, ai gần mép dưới hơn kẻ sau.
+     Chỉ bắt r==='p' — drawStreet gọi drawSprite ~12 lần/frame cho nhà, xe, bụi
+     mà cổng chỉ cần đúng một chỗ neo. Nằm trong translate(-camX) nên toạ độ cổng
+     dùng hệ THẾ GIỚI, không trừ cam.
    • XIANXIA→ Kiếm Tu vẽ to 1.25x (cân với trạm 116px và Chưởng Môn 132px). Co
      quanh ĐIỂM CHÂN (x+10, y+30) nên bóng tiếp xúc + bụi chân vfx.js co cùng. */
 const _xxOldSpr = drawSprite;
 drawSprite = function (x, y, r) {
-  if (S.scene === 'WORLD') {
-    const near = XX_GATE.y + 2 > y + 30;
-    if (!near) { try { xxGateArt(ctx, XX_GATE.x, XX_GATE.y + 2, Date.now() / 1000, XX_GATE.h, ''); } catch (e) {} }
+  if (S.scene === 'STREET') {
+    if (r !== 'p' || !xxGateOnScreen()) return _xxOldSpr.apply(this, arguments);
+    const near = XX_GATE.y + 2 > y + 30;            // cổng gần người xem hơn
+    if (!near) { try { xxGateStreet(ctx, Date.now() / 1000); } catch (e) {} }
     _xxOldSpr.apply(this, arguments);
-    if (near) { try { xxGateArt(ctx, XX_GATE.x, XX_GATE.y + 2, Date.now() / 1000, XX_GATE.h, ''); } catch (e) {} }
+    if (near) { try { xxGateStreet(ctx, Date.now() / 1000); } catch (e) {} }
     return;
   }
   if (S.scene !== 'XIANXIA' || r !== 'p') return _xxOldSpr.apply(this, arguments);
@@ -1080,6 +1189,7 @@ const _xxOldRnd = render;
 render = function () {
   _xxOldRnd();
   if (S.scene === 'XIANXIA') { try { xxScene(); } catch (e) {} }
+  try { xxGateLabel(); } catch (e) {}
   try { xxExitDraw(); } catch (e) {}
   try { xxMapDraw(); } catch (e) {}
   try { xxCutDraw(performance.now()); } catch (e) {}
@@ -1095,7 +1205,7 @@ doAction = function () {
     if (!targetAct) return;
     if (targetAct.t === 'xx_master') { xxAudience(); return; }
     if (targetAct.t === 'xx_st') { xxOpenStation(XX_STATIONS[targetAct.n - 1]); return; }
-    if (targetAct.t === 'xx_world') { xxFade('🏙 ĐANG HẠ SƠN VỀ THÀNH PHỐ', xxWorld); return; }
+    if (targetAct.t === 'xx_world') { xxFade('🏙 ĐANG HẠ SƠN VỀ PHỐ NGOÀI', xxStreet); return; }
     return;
   }
   if (targetAct && targetAct.t === 'to_xianxia') {
@@ -1167,7 +1277,7 @@ window.XIANXIA = {
   tileW: () => XX_TW, promW: () => XX_PROM_W, feet: [XX_FEET_TOP, XX_FEET_BOT],
   gate: XX_GATE, portal: XX_PORTAL, master: XX_MASTER, fox: XX_FOX,
   stations: XX_STATIONS, st: XX_ST, cut: () => XX_CUT, fx: XX_FX,
-  enter: xxEnter, world: xxWorld, setView: xxSetView, prompt: xxPrompt,
+  enter: xxEnter, street: xxStreet, setView: xxSetView, prompt: xxPrompt,
   release: xxRelease, startle: xxStartle, audience: xxAudience, bowEnd: xxBowEnd,
   wx: xxWx, hudSync: xxHudSync, exitBox: xxExitBox, mapBox: xxMapBox,
   realm: xxRealm, realms: XX_REALMS, realmIdx: xxRealmIdx, realmUp: xxRealmUp,

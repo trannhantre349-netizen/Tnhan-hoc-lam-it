@@ -359,7 +359,7 @@ function cvRayDraw(t) {
   for (let i = 0; i < CV_RAY.length; i++) {
     const R = CV_RAY[i];
     const sway = Math.sin(t * .3 + i * 1.1) * .045;
-    const a = R.a * (.7 + .3 * Math.sin(t * .45 + i * 2.3));
+    const a = R.a * (.7 + .3 * Math.sin(t * .45 + i * 2.3)) * cvDim();
     if (a <= .004) continue;
     ctx.save();
     ctx.translate(R.x, R.y);
@@ -371,19 +371,24 @@ function cvRayDraw(t) {
   ctx.restore();
 }
 
+/* V62: nền Khu 4 quá chói nên nhân vật bị chìm. Ở HEAVEN, tia nắng và mây tiền
+   cảnh chỉ còn 50% alpha — hai lớp này phủ LÊN TRÊN nhân vật nên giảm chúng là
+   đủ, không đụng tới ảnh nền (heaven.js tự hạ lớp lam riêng). */
+function cvDim() { return S.scene === 'HEAVEN' ? .5 : 1; }
+
 /* Tầng tiền cảnh: vẽ SAU cùng của hvScene (đã gồm nhân vật + biển khu) nên mới
    thực sự là mây lướt trước ống kính. span dài gấp 3-4 khung nhìn để mỗi cụm
    chỉ đi qua màn hình một lần trong cả phút. */
 function cvNearPass() {
   if (!cvSheet()) return;
-  const t = CV.t, VW = cvVW();
+  const t = CV.t, VW = cvVW(), d = cvDim();
   ctx.save();
   cvSmooth();
   for (let i = 0; i < CV_NEAR.length; i++) {
     const n = CV_NEAR[i];
     const x = cvMod(n.x0 + t * n.spd, n.span + VW) - n.w * .6;
     const y = n.y + Math.sin(t * .3 + n.ph) * 10;
-    cvCloud(n.c, x, y, n.w, n.a, n.squash);
+    cvCloud(n.c, x, y, n.w, n.a * d, n.squash);
   }
   ctx.restore();
 }

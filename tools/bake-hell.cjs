@@ -642,4 +642,8 @@ async function copyAsPng(srcRel, outRel) {
      chỉ 8.7% trắng — cả khung cảnh núi-non-cầu-vồng đã kín nét). */
   await copyAsPng('assets/img/xianxia_bg.png', 'assets/img/baked/xianxia_bg.png');
   await copyAsPng('assets/img/hell_bg.png', 'assets/img/baked/hell_bg.png');
+  /* V62: SƠN MÔN TU TIÊN ở Khu 1 — cùng quy tắc bakeFlat như heaven_gate: giữ
+     nguyên khổ 1024x1024, flood-fill nền trắng từ 4 biên + feather 2px. bbox
+     nét in ra dưới đây là số liệu duy nhất xianxia.js chép vào XX_GATE_INK. */
+  await bakeFlat('assets/img/xianxia_gate.png', 'assets/img/baked/xianxia_gate.png', 0);
 })().catch(e => { console.error('LỖI: ' + e.stack); process.exit(1); });

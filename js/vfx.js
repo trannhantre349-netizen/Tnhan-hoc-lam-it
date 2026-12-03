@@ -42,18 +42,27 @@ const VFX_DUST_MIN_D = .12;   // px/frame: ngưỡng "đang thực sự đi"
 const VFX = { dust: [], anchor: null, prev: null, acc: 0, t: 0 };
 
 /* ---------- bóng đổ ---------- */
+/* V62: bốn nền trắng loá — mây Khu 4, sân bạch ngọc Khu 7, tuyết và linh khí —
+   làm nhân vật + thỏ tan vào nền. Ở bốn nền này bóng tiếp xúc đậm gấp đôi và
+   thân có thêm viền tối mảnh (shadowBlur) để tách khỏi hậu cảnh. */
+function vfxBrightGround() {
+  if (S.scene === 'HEAVEN' || S.scene === 'XIANXIA') return true;
+  return S.weather === 'snow' || S.weather === 'xianxia';
+}
+
 function vfxShadow(x, y) {
   const cx = x + 10, fy = y + 32;
   /* nhát chân: khi người chơi giơ lên (bob) bóng co và nhạt đi một
      chút — chi tiết nhỏ nhưng làm bóng "dính" vào bước chạy. */
   const bob = S.p.moving ? Math.abs(Math.sin(S.p.step * .32)) * 2.2 : 0;
   const k = 1 - Math.min(.16, bob / 14);
+  const bright = vfxBrightGround();
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.1)';
+  ctx.fillStyle = bright ? 'rgba(10,18,36,.18)' : 'rgba(0,0,0,.1)';
   ellipsePath(ctx, cx, fy, 18 * k, 6.6 * k); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.14)';
+  ctx.fillStyle = bright ? 'rgba(10,18,36,.3)' : 'rgba(0,0,0,.14)';
   ellipsePath(ctx, cx, fy, 12.5 * k, 5.2 * k); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.26)';
+  ctx.fillStyle = bright ? 'rgba(10,18,36,.44)' : 'rgba(0,0,0,.26)';
   ellipsePath(ctx, cx, fy, 8.5 * k, 3.6 * k); ctx.fill();
   ctx.restore();
 }
@@ -146,6 +155,28 @@ drawChibi = function (x, y, r) {
       vfxShadow(x, y);
       vfxDrawDust();
     } catch (e) {}
+    /* V62: viền tối mảnh quanh thân — shadowBlur áp lên từng nét vẽ của sprite
+       nên đường viền bám đúng hình chứ không phải hộp chữ nhật. */
+    if (vfxBrightGround()) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(10,20,40,.6)'; ctx.shadowBlur = 4;
+      try { return _chiVfx(x, y, r); } finally { ctx.restore(); }
+    }
   }
   return _chiVfx(x, y, r);
 };
+
+/* 3) V62: thỏ cũng tan trên mây/ngọc/tuyết — cùng bóng đậm + viền như người.
+   paint() là lớp prototype nên bọc một lần, không đụng bunnies.js. */
+if (typeof BunnyNPC !== 'undefined' && BunnyNPC.prototype) {
+  const _bunVfxPaint = BunnyNPC.prototype.paint;
+  BunnyNPC.prototype.paint = function (g, x, y, hh) {
+    if (!vfxBrightGround()) return _bunVfxPaint.call(this, g, x, y, hh);
+    const h = hh || this.h, lift = 1 + this.bounce / h * 1.6;
+    g.save();
+    g.fillStyle = 'rgba(10,18,36,.44)';
+    g.beginPath(); g.ellipse(x, y - 1, h * .27 * lift, h * .065 * lift, 0, 0, 6.2832); g.fill();
+    g.shadowColor = 'rgba(10,20,40,.6)'; g.shadowBlur = 4;
+    try { _bunVfxPaint.call(this, g, x, y, hh); } finally { g.restore(); }
+  };
+}

@@ -12,6 +12,33 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
+/* v1.123 (V63): CỔNG TU TIÊN DỜI XUỐNG PHỐ NGOÀI + THANH ZOOM XUỐNG ĐÁY MÀN HÌNH.
+   Khu 1 (WORLD) xoá hẳn Sơn Môn và vùng bấm [E] — trả quảng trường cho cây thông
+   Noel + đồ trang trí mùa. IMG.xianxiaGate giờ vẽ ở STREET: thế giới x=1670, chân
+   y=535, cao 150px, giữa bụi tròn @1560 và cột điện @1780; vẽ qua wrapper
+   drawSprite('p') NGAY TRƯỚC/SAU nhân vật theo chân cổng (ai thấp hơn kẻ sau) nên
+   đi ngang trước cổng không bị che người, cắt theo window._camX. Ảnh 1024² bake
+   một lần vào canvas phụ 180² (xxGateSprite) vì drawSprite('p') bị weather-noel
+   gọi hai lần mỗi khung — 3.1ms → 0.4ms. Hạ sơn / nút ✕ trong Khu 7 đáp đúng
+   trước cổng, window._camX canh giữa cổng.
+   Nhãn vẽ bằng canvas (xxGateLabel trong wrapper render): game.js kết thúc render()
+   sớm ở STREET nên bảng gợi ý [E] dùng chung của engine KHÔNG bao giờ vẽ ở Khu phố;
+   ☯️ CỔNG TU TIÊN + [E] ☯️ PHI THĂNG TÔNG MÔN TU TIÊN giờ neo đỉnh nét cổng, trừ
+   _camX, nên nhân vật đi trước không che chữ.
+   js/camera-zoom.js: #cz-bar bỏ neo top, xuống bottom:40px chính giữa #app (40 chứ
+   không phải 10: mép dưới 10px đè lên dải "⬇ PHỐ JOB DẠO" vẽ trên canvas ở
+   y 574..596), tránh #chat-box nếu bật, ẩn khi modal/minigame/#dialog mở hoặc màn
+   dọc → góc trên phải trọn cho Minimap + 🗺️ + ✕ Khu 5/6/7. */
+/* v1.122 (V62): SƠN MÔN TU TIÊN + HẠ CHÓI NỀN KHU 4/KHU 7. Cổng Khu 7 ở quảng
+   trường Khu 1 không còn là trụ ngọc vẽ bằng hình học mà là ảnh bake
+   assets/img/baked/xianxia_gate.png (bakeFlat như heaven_gate), neo đáy nét
+   xuống sân gạch tại x=615/y=420 cao 160px — cân với CỔNG THIÊN ĐÀNG 168px bên
+   trái và dời khỏi cabin NOC/SOC (570..625 x 425..515). Cũng là ảnh đại diện
+   thẻ KHU 7 trên Bản đồ Dịch chuyển nhanh.
+   Tương phản: nền HEAVEN phủ lam-tím rgba(16,26,64,.24), cloud-vfx giảm 50%
+   god rays + mây tiền cảnh ở Khu 4, nền Khu 7 phủ ngọc trầm rgba(8,28,32,.22)
+   kèm giảm hạt sáng sàn y>410, nhân vật + thỏ vẽ bóng tiếp xúc đậm và viền
+   shadowBlur 4px khi đứng ở nền sáng (HEAVEN/XIANXIA/snow/xianxia). */
 /* v1.121 (V61-fix): SỬA TREO TAB / TRÀN STACK do hai wrapper bọc cùng một hàm.
    js/hell.js và js/xianxia.js cùng bọc showToast + vsLogicalW theo khuôn "cờ
    gán lên hàm đang treo ở tên đó" (hlHooked / xxHooked). Khi bên kia bọc đè lên,
@@ -122,7 +149,7 @@
    tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
    Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
    và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
-const CACHE_NAME = 'it-game-v1.121';
+const CACHE_NAME = 'it-game-v1.123';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -287,6 +314,9 @@ const PRECACHE = [
   './assets/img/baked/xianxia_players.png?v=1',
   './assets/img/baked/xianxia_npcs.png?v=1',
   './assets/img/baked/npc_xianxia_items.png?v=1',
+  /* V62: SƠN MÔN TU TIÊN 1024x1024 (nét 782x858 @(122,90)) — cổng Khu 7 ở quảng
+     trường Khu 1 VÀ ảnh đại diện thẻ KHU 7 trên Bản đồ Dịch chuyển nhanh. */
+  './assets/img/baked/xianxia_gate.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

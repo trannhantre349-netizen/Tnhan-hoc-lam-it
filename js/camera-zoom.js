@@ -211,9 +211,10 @@ function czStep() {
   const dt = CZ.last ? Math.min(.1, Math.max(0, (now - CZ.last) / 1000)) : 1 / 60;
   CZ.last = now;
   czLookOff();                       // đọc S.p.x/_camX SẠCH từ đây
-  czPlace(false);
+  const blk = czBlocked();
+  czPlace(false, blk);
 
-  if (czBlocked()) {
+  if (blk) {
     CZ.z = 1; CZ.panX = 0; CZ.panY = 0; CZ.home = false; CZ.lookW = 0;
     czApply(0, 0, 1); return;
   }
@@ -266,33 +267,53 @@ function czStep() {
   czApply(ax.dx, ay.dx, z);
 }
 
-/* ---------- CỤM NÚT HUD — MÉP TRÁI KHUNG MINIMAP ---------- */
-/* Neo bằng offsetLeft/offsetTop của #minimap-box vì #app bị widescreen.js đổi
-   bề ngang (960 → VIRTUAL_W) và minimap neo right:12px, nên mọi hằng số px đều
-   sai theo khung. offsetLeft/offsetTop trả px KHÔNG nhân transform → đúng hệ
-   toạ độ của #app, cùng hệ với #cz-bar.Zone 5 (ipZenOn) đặt display:none lên
-   minimap → offsetLeft = 0, khi đó bám mép phải #app để nút vẫn còn. */
-function czPlace(force) {
+/* ---------- CỤM NÚT HUD — CHÍNH GIỮA MÉP DƯỚI (V63) ---------- */
+/* Trước đây bar neo mép TRÁI khung Minimap, tức chiếm trọn góc trên bên phải —
+   chỗ mà nút 🗺️ + ✕ của Khu 5/6/7 (vẽ canvas, cùng góc) cần. V63 dời xuống
+   chính giữa mép dưới để trả góc phải cho Minimap/🗺️/✕.
+   Neo bằng #app chứ không bằng hằng số px: widescreen.js đổi bề ngang #app
+   (960 → VIRTUAL_W) theo từng màn, còn clientWidth/offsetWidth trả px KHÔNG nhân
+   transform — đúng hệ toạ độ của #cz-bar position:absolute bên trong #app.
+   Dùng `bottom` (bỏ hẳn `top`): mép dưới tự bám khi khung đổi chiều cao.
+   Đáy neo ở 40px CHỨ không phải 10px: game.js:3495 vẽ dải "⬇ PHỐ JOB DẠO" của
+   Khu 1 ngay sát mép canvas (y 574..596 trong khung 960x600) — bar cao ~35px mà
+   bottom:10 thì che mất đúng dòng gợi ý đó. 40px nâng bar lên y 525..560, vẫn
+   hoàn toàn tự do giữa joystick và nút Tương tác.
+   #chat-box cũng chiếm chính giữa đáy (bottom:12px) — bật lên thì bar NHẢY LÊN
+   TRÊN nó chứ không đè; hiện tại style.css:1699 tắt display:none nên bar nằm
+   sát mép dưới. Joystick (trái 30px, 128px) và nút Tương tác (phải 18px, 70px)
+   cách đều tâm ≥ 380px nên không bao giờ đụng nhau trên PC lẫn ngang 844×390. */
+function czDlgOpen() {
+  try {
+    const d = document.getElementById('dialog');
+    return !!d && getComputedStyle(d).display !== 'none';
+  } catch (e) { return false; }
+}
+
+function czPlace(force, busy) {
   const bar = CZ.bar; if (!bar) return;
+  /* Ẩn/hiện SO MỖI FRAME (chỉ so chuỗi, không đo lại layout): hộp hội thoại vừa
+     đóng là nút hiện lại ngay, không chờ hết nhịp 500ms. visibility giữ nguyên
+     bề ngang nên offsetWidth dưới đây không bao giờ đọc phải 0. */
+  const vis = (busy === undefined ? czBlocked() : busy) || czDlgOpen() ? 'hidden' : 'visible';
+  if (bar.style.visibility !== vis) {
+    bar.style.visibility = vis;
+    bar.style.pointerEvents = vis === 'visible' ? 'auto' : 'none';
+  }
   const now = performance.now();
   if (!force && now - CZ.placeAt < 500) return;
   CZ.placeAt = now;
-  const mm = document.getElementById('minimap-box');
   const app = document.getElementById('app');
-  const bw = bar.offsetWidth || 152, bh = bar.offsetHeight || 33;
-  let left, top;
-  if (mm && mm.offsetParent) {
-    left = (mm.offsetLeft || 0) - 8 - bw;
-    top = (mm.offsetTop || 10) + (((mm.offsetHeight || 92) - bh) / 2);
-  } else {
-    left = ((app && app.clientWidth) || 960) - 12 - bw;
-    top = 10;
-  }
+  const bw = bar.offsetWidth || 152;
+  const W = (app && app.clientWidth) || 960;
+  const cb = document.getElementById('chat-box');
+  const cbH = (cb && cb.offsetParent) ? cb.offsetHeight + 6 : 0;
+  let left = Math.round((W - bw) / 2);
   if (left < 6) left = 6;
-  if (top < 6) top = 6;
-  const L = Math.round(left) + 'px', T = Math.round(top) + 'px';
+  const L = left + 'px', B = (40 + cbH) + 'px';
   if (bar.style.left !== L) bar.style.left = L;
-  if (bar.style.top !== T) bar.style.top = T;
+  if (bar.style.bottom !== B) bar.style.bottom = B;
+  if (bar.style.top) bar.style.top = '';
 }
 
 function czBuild() {
@@ -300,7 +321,7 @@ function czBuild() {
   if (!app || CZ.bar) return;
   const bar = document.createElement('div');
   bar.id = 'cz-bar';
-  bar.style.cssText = 'position:absolute;left:800px;top:10px;z-index:95;display:flex;align-items:center;gap:3px;'
+  bar.style.cssText = 'position:absolute;left:404px;bottom:40px;z-index:95;display:flex;align-items:center;gap:3px;'
     + 'padding:3px;border-radius:13px;background:rgba(8,18,32,.40);'
     + 'border:1.5px solid rgba(255,255,255,.55);box-shadow:0 6px 16px rgba(0,0,0,.28);'
     + 'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);'

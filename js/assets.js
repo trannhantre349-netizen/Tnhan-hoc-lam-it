@@ -212,10 +212,14 @@ const ASSETS = {
   xianxiaBg: 'assets/img/baked/xianxia_bg.png?v=1',
   xianxiaSheet: 'assets/img/baked/xianxia_players.png?v=1',
   xianxiaNpcs: 'assets/img/baked/xianxia_npcs.png?v=1',
-  npcXianxiaItems: 'assets/img/baked/npc_xianxia_items.png?v=1'
+  npcXianxiaItems: 'assets/img/baked/npc_xianxia_items.png?v=1',
+  /* V62: SƠN MÔN TU TIÊN — cổng Khu 7 dựng ở quảng trường Khu 1, thay trụ xanh
+     vẽ bằng hình học. bakeFlat như heaven_gate: WebP VP8X 1024x1024 nền trắng,
+     nét 782x858 @(122,90); xianxia.js neo ĐÁY nét xuống mặt sân. */
+  xianxiaGate: 'assets/img/baked/xianxia_gate.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -448,6 +452,10 @@ function loadOne(src) {
   jobs.push(loadOne(ASSETS.xianxiaSheet).then(im => { IMG.xianxiaSheet = im; }));
   jobs.push(loadOne(ASSETS.xianxiaNpcs).then(im => { IMG.xianxiaNpcs = im; }));
   loadOne(ASSETS.npcXianxiaItems).then(im => { IMG.npcXianxiaItems = im; });
+  /* V62: SƠN MÔN TU TIÊN ở Khu 1 — vào jobs như heaven_gate vì cổng là lối vào
+     Khu 7 ngay từ khung hình đầu; thiếu ảnh thì xianxia.js vẽ lại trụ ngọc
+     vector cũ, [E] ☯️ PHI THĂNG vẫn dùng được. */
+  jobs.push(loadOne(ASSETS.xianxiaGate).then(im => { IMG.xianxiaGate = im; }));
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

@@ -5362,8 +5362,30 @@ function wmSpots() {
        qua window.XIANXIA lúc mở bản đồ (bản đồ chỉ dựng khi bấm, parse xong rồi). */
     { id: 'XIANXIA', no: 'KHU 7', icon: '☯️', name: 'TÔNG MÔN TU TIÊN IT',
       sub: 'Đại lộ ngọc 2500px — lò luyện đan thuật toán, trận độ kiếp server, Tiểu Linh Hồ và bái kiến Chưởng Môn',
-      prog: '☯️ Cảnh giới: ' + wmXxRealm(), img: IMG.xianxiaBg, tint: '#10b981' }
+      prog: '☯️ Cảnh giới: ' + wmXxRealm(), img: IMG.xianxiaGate, tint: '#10b981' }
   ];
+}
+/* V62: ảnh đại diện KHU 7 là SƠN MÔN trong suốt (không phải phong cảnh) nên
+   không cover-crop — vẽ nền gradient ngọc bích → vàng kim, đặt cổng theo
+   NÉT thật (782x858 @122,90 trong khung 1024) sát đáy khung rồi mới phủ dải
+   mờ chân thẻ như mọi thẻ khác. */
+function wmThumbGate(g, W, H, im) {
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#052621'); bg.addColorStop(.42, '#0e5c4f');
+  bg.addColorStop(.78, '#3f6b3a'); bg.addColorStop(1, '#8a6413');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H * .55, 6, W / 2, H * .55, W * .42);
+  rg.addColorStop(0, 'rgba(110,231,183,.34)'); rg.addColorStop(1, 'rgba(110,231,183,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  const IX = 122, IY = 90, IW = 782, IH = 858;
+  const k = Math.min((H - 10) / IH, (W - 30) / IW);
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  try { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; } catch (e) {}
+  g.drawImage(im, W / 2 - (IX + IW / 2) * k, (H - 2) - (IY + IH) * k, im.width * k, im.height * k);
+  g.restore();
+  const vg = g.createLinearGradient(0, H * .45, 0, H);
+  vg.addColorStop(0, 'rgba(4,10,22,0)'); vg.addColorStop(1, 'rgba(4,10,22,.62)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
 }
 function wmXxRealm() {
   try {
@@ -5391,6 +5413,7 @@ function wmThumb(cv, spot) {
     g.fillText('⏳ đang nạp ảnh…', W / 2, H / 2 + 4); g.textAlign = 'left';
     return;
   }
+  if (spot.id === 'XIANXIA') { wmThumbGate(g, W, H, im); return; }
   const sx = r[0], sy = r[1], sw = r[2] || (im.width - sx), sh = r[3] || (im.height - sy);
   const k = Math.max(W / sw, H / sh), dw = sw * k, dh = sh * k;   // cover-crop giữa khung
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
