@@ -665,6 +665,31 @@
      Nạp TRƯỚC camera-zoom.js / widescreen.js để wrapper zoom của nó bọc lên
      cảnh Khu 8 đúng thứ tự như với Khu 6 & Khu 7. -->
 <script src="js/win-graveyard.js"></script>
+<!-- V69: HỆ THỐNG 4 PET TỨ LINH ĐỒNG HÀNH (js/companion-pets.js). File ADD-ONLY:
+     chỉ BỌC drawSprite/update/render/renderShop/shopTab/switchShopTab/openShop/
+     addCoin/addXP/cafeSpd/confirmResetGame + window[*MgLose] và THÊM DOM (nút 🐾
+     HUD, #tlp-modal z-index 126, tab 🐾 trong #shop-modal, dải tiến độ 🐯, nút
+     🔥 Gợi Ý). Pet vẽ từ TRONG drawSprite('p') nên tự đứng đúng không gian của
+     nhân vật ở cả 8 khu outdoor, không cần window._camX. Kho mở khóa lưu ở
+     localStorage key riêng 'it_tu_linh_pets_v1' — save chính theo whitelist nên
+     không giồi khoá phụ vào đó được. Sprite cắt 1×4 từ
+     assets/img/baked/tu_linh_pets.png (xem tools/bake-hell.cjs). Nạp SAU
+     win-graveyard.js (đọc WG_STATIONS/WGM/CRT) và TRƯỚC camera-zoom.js /
+     widescreen.js để wrapper setTransform của hai file đó còn là lớp ngoài cùng. -->
+<script src="js/companion-pets.js"></script>
+<!-- V72: BOT TRỰC CA KHẨN CẤP (js/emergency-bot.js) + BẢNG ĐÁNH GIÁ KPI
+     (js/kpi-badges.js). CẢ HAI ADD-ONLY, chỉ BỌC mgFrame/render/drawSprite/
+     addXP/addCoin/confirmResetGame và xxMgLose/wgMgLose/hdLose của module khác,
+     không sửa một dòng nào ở engine.js / mg-trends.js / win-graveyard.js.
+     Đồng hồ chạy trong mgFrame chứ KHÔNG phải update() vì engine.js:1438 cho
+     update() nghỉ ngay khi có .modal đang mở. emergency-bot đọc MGT.alertSet để
+     biết dải #mgt-alert hết hạn, kpi-badges đọc window.mgtDbg.mg() để soi ải.
+     Lưu localStorage key riêng (it_emergency_bot_v1 / it_kpi_badges_v1) — save
+     chính theo whitelist nên không giồi key phụ vào đó được. Nạp SAU
+     companion-pets.js (đọc it_tu_linh_pets_v1) và TRƯỚC camera-zoom.js /
+     widescreen.js để wrapper setTransform của hai file đó còn là lớp ngoài cùng. -->
+<script src="js/emergency-bot.js"></script>
+<script src="js/kpi-badges.js"></script>
 <!-- V51+V52+V53: PHÓNG TO / THU NHỎ & KÉO CAMERA TỰ DO (soi nhân vật, soi map).
      File ADD-ONLY: ghi CSS transform lên #cv, tạo cụm nút HUD #cz-bar (🔍+ /
      1.0× / 🔍− / 🎯 ngay trái Minimap) và V53 đẩy phần kéo tràn khung phóng sang

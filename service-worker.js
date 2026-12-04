@@ -266,7 +266,55 @@
    cố định +25 Tu Vi, +40 Coin (+20 Linh Lực Đan Điền nếu đã mở đan điền), buff
    +15% trong 20 giây, hồi chiêu 25s/con, bán kính thoại 130px. Tăng lên
    it-game-v1.133. */
-const CACHE_NAME = 'it-game-v1.133';
+/* v1.134 (V69): HỆ THỐNG 4 PET TỨ LINH ĐỒNG HÀNH — module mới
+   js/companion-pets.js (ADD-ONLY, nạp sau win-graveyard.js, trước camera-zoom.js)
+   + sheet mới baked/tu_linh_pets.png (1 hàng x 4 cột ô 160x122, nét cao 112 neo
+   đáy 118, bakeCells trong tools/bake-hell.cjs). Pet lẽo đẽo theo vai nhân vật ở
+   8 bản đồ ngoài trời, có bóng đổ, nhấp nhô sin, tự lật theo hướng đi. Nút HUD
+   🐾 + tab 🐾 Tứ Linh trong Cửa hàng mở "🐾 Điện Tứ Linh" (z-index 126, danh sách
+   cuộn được cả trên PC lẫn 844x390); trạng thái mở khóa/pet xuất chiến nằm ở
+   khóa phụ localStorage it_tu_linh_pets_v1, KHÔNG đụng file save chính.
+   4 kỹ năng: 🔥 Phượng Hoàng Khai Trí (gợi ý đáp án đúng, cooldown 20s),
+   🐯 Bạch Hổ Cày Việc (1.800 Coin — 18s/lượt → +45 EXP +85 Coin),
+   🐉 Thanh Long Tụ Bảo (1.200 Coin — hốt đồ rơi bán kính 200px, +18% Coin
+   +12% EXP), 🐢 Thần Quy Hộ Pháp (1.500 Coin — đỡ 1 đòn chết/lượt, +18% tốc độ).
+   Tăng lên it-game-v1.134. */
+/* v1.135 (V70): THAY SPRITE SẮC NÉT CHO Ải 1 & Ải 2 KHU 8 — sheet mới
+   baked/win_graveyard_stations_12.png (nguồn WebP 1376x768, bakeCells tẩy nền
+   trắng 4 mép + feather 2px; 1 hàng x 2 cột ô 320x340, nét cao 330 neo đáy 336:
+   c0 🪦 BIA MỘ WINDOWS XP 297x330, c1 👻 KHU MỘ PHẦN MỀM LẬU 287x330).
+   js/win-graveyard.js cắt cw = img.width / 2 và vẽ hai trạm này cao 160/170px
+   (~2x supersample, imageSmoothingEnabled) thay vì phóng lại bia mộ nhỏ
+   wgProps cột 1; cụm 3 bia mộ trùng lặp ở Trạm 2 đã gỡ, mộ nhỏ wgProps vẫn giữ
+   rải dọc vỉa hè như cũ. Tăng lên it-game-v1.135. */
+/* v1.136 (V71): QUỸ ĐẠO DI CHUYỂN TỰ DO CỦA PET + SỬA BẠCH HỔ (chỉ
+   js/companion-pets.js). Pet không còn bám sát vai (34px) hay chạy ra trạm:
+   vòng đệm chống đè người minDist 52px đo từ tâm thân chủ (S.p.x+10, S.p.y+18),
+   điểm dạo ngẫu nhiên 56–118px đổi mỗi 2.2–3.8 giây, tự quay mặt theo chuyển
+   động tuyệt đối của chính nó, lướt theo gấp ~3 lần khi vọt quá 130px cho tới
+   khi về vòng 75–115px. Xếp lớp theo chân pet so với S.p.y+30 (đằng sau vẽ
+   trước, đằng trước vẽ sau) + bóng đổ riêng bám chân. Bạch Hổ bỏ hẳn tlpJobSide
+   (không rời chủ), vẫn chạy thanh 18s, tới 100% nhảy cẫng tại chỗ với vòng sóng
+   tia chớp xanh-vàng và cộng +45 EXP / +85 Coin. Tăng lên it-game-v1.136. */
+/* v1.137 (V72): BOT TRỰC CA KHẨN CẤP + BẢNG ĐÁNH GIÁ KPI.
+   js/emergency-bot.js — nghe dải cảnh báo khẩn cấp #mgt-alert (MGT.alertSet của
+   mg-trends.js), nút HUD 🤖 chuyển 2 chế độ TỰ ĐỘNG / HỎI Ý KIẾN. Hết 22 giây mà
+   chưa ai xử: TỰ ĐỘNG + đủ Coin → bot lao ra bắn laser 2.5s rồi mở Biên Bản Báo
+   Cáo Lịch Trình (4 mốc T+00:05/22/41/55, z-index 128); HỎI Ý KIẾN → popup 8 giây
+   xin đánh đổi (im lặng = từ chối). Từ chối/thiếu phí → banner đỏ + trừ
+   max(150, 45% EXP) + ghi 1 án phạt. js/kpi-badges.js — nút 🏅 (chấm đỏ), modal
+   z-index 127 hai tab: 8 huy hiệu tự mở theo thành tích thật (+3%..+10% EXP/Coin
+   bị động) và 6 án phạt gắn vào sự kiện thật, kèm debuff ⚠️ Bị Sếp Phê Bình 60s
+   + nút 🧹 chuộc lỗi bằng 200 Coin hoặc 1 nhiệm vụ. Cả hai lưu localStorage key
+   riêng, không đụng save chính. Sprite mới assets/img/baked/emergency_bot.png.
+   Tăng lên it-game-v1.137. */
+/* v1.138 (V72b): SỬA CHỒNG HUD GÓC PHẢI — hai module giờ ghép mọi nút
+   (🐾 Tứ Linh, 🤖 Bot Trực Ca, 🏅 KPI) vào RAY CHUNG #hud-rail: một hàng duy
+   nhất, mép phải thẳng mép phải #dock-tr (right:128px → x=832), flex-wrap tự
+   tụt dòng dưới khi hết chỗ, và ray ẩn theo đúng #dock-tr nên Khu 5 Zen lẫn
+   Khu 6/7/8 dọn HUD không còn để lộ nút trôi. Hết cảnh 🐾 đè nút Cài đặt.
+   Tăng lên it-game-v1.138. */
+const CACHE_NAME = 'it-game-v1.138';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -297,6 +345,11 @@ const PRECACHE = [
   './js/xianxia-shop.js',
   './js/xianxia-disciples.js',
   './js/win-graveyard.js',
+  './js/companion-pets.js',
+  /* V72: BOT TRỰC CA + BẢNG KPI — hai module ADD-ONLY, nạp SAU companion-pets.js
+     và TRƯỚC camera-zoom.js đúng thứ tự index.html. */
+  './js/emergency-bot.js',
+  './js/kpi-badges.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
   './js/widescreen.js',
@@ -456,6 +509,21 @@ const PRECACHE = [
                                 chỉ đổi container sang PNG thật, không flood-fill */
   './assets/img/baked/win_graveyard_props.png?v=1',
   './assets/img/baked/win_graveyard_bg.png?v=1',
+  /* V69: 4 THẦN THÚ TỨ LINH — sheet 640x122, 1 hàng x 4 cột ô 160x122, nét cao
+     112 neo đáy dòng 118 (bakeCells tẩy nền trắng từ 4 mép + feather 2px từ
+     tu_linh_pets.png WebP lossy 1376x768). c0 🐉 Thanh Long · c1 🐯 Bạch Hổ ·
+     c2 🔥 Phượng Hoàng · c3 🐢 Thần Quy. */
+  './assets/img/baked/tu_linh_pets.png?v=1',
+  /* V70: 2 TRẠM NÉT Ải 1 & Ải 2 KHU 8 — sheet 640x340, 1 hàng x 2 cột ô
+     320x340, nét cao 330 neo đáy dòng 336 (bakeCells tẩy nền trắng 4 mép +
+     feather 2px từ win_graveyard_stations_12.png WebP 1376x768; khe trắng
+     633..739 rộng 107px nên cắt lưới đều 688px). c0 🪦 Bia Mộ Windows XP ·
+     c1 👻 Lăng Mộ Phần Mềm Lậu. */
+  './assets/img/baked/win_graveyard_stations_12.png?v=1',
+  /* V72: BOT TRỰC CA KHẨN CẤP — emergency_bot.png WebP 1024x1024 nền trắng thuần
+     bakeFlat(4 biên + feather 2px, pocketMin=0 vì vỏ bạc kín trong thân bot là nét
+     vẽ thật). Nét vẽ bbox 727x616 @[142,177] → emergency-bot.js cắt theo EB_INK. */
+  './assets/img/baked/emergency_bot.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

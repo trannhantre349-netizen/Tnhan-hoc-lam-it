@@ -238,10 +238,30 @@ const ASSETS = {
                 win-graveyard.js ghép LẬT GƯƠNG thành đại lộ 2500px như xianxiaBg.
      Thiếu ảnh thì win-graveyard.js vẽ fallback cổng/khu mộ bằng hình học. */
   wgProps: 'assets/img/baked/win_graveyard_props.png?v=1',
-  wgBg: 'assets/img/baked/win_graveyard_bg.png?v=1'
+  wgBg: 'assets/img/baked/win_graveyard_bg.png?v=1',
+  /* V70: 2 TRẠM NÉT cho Ải 1 & Ải 2 Khu 8 — nguồn WebP 1376x768 mang đuôi .png,
+     bakeCells tẩy nền trắng 4 mép + feather 2px, 1 hàng x 2 cột ô 320x340,
+     nét cao 330 neo đáy dòng 336 (c0 297x330, c1 287x330):
+       c0 🪦 BIA MỘ WINDOWS XP (vòm đá rêu + CRT XP) ·
+       c1 👻 KHU MỘ PHẦN MỀM LẬU (lăng mộ gai + xích + ổ cứng vỡ).
+     Runtime cắt cw = width / 2 và vẽ cao 155–175px (~2x supersample). */
+  wgStations12: 'assets/img/baked/win_graveyard_stations_12.png?v=1',
+  /* V69: 4 THẦN THÚ TỨ LINH (pet đồng hành) — nguồn WebP 1376x768 mang đuôi
+     .png, bakeCells tẩy nền trắng từ 4 mép + feather 2px ra 1 hàng x 4 cột,
+     ô 160x122, nét cao 112 neo đáy dòng 118:
+       c0 🐉 Thanh Long (xanh ngọc) · c1 🐯 Bạch Hổ (xám trắng) ·
+       c2 🔥 Phượng Hoàng (đỏ cam) · c3 🐢 Thần Quy (xanh rêu, ngang nhất 158px).
+     Runtime cắt cw = width / 4 và vẽ cao 44–48px. */
+  tuLinhPets: 'assets/img/baked/tu_linh_pets.png?v=1',
+  /* V72: BOT TRỰC CA KHẨN CẤP — nguồn WebP 1024x1024 mang đuôi .png, bakeFlat
+     flood-fill tẩy nền trắng từ 4 biên + feather 2px, GIỮ NGUYÊN khung (không
+     cắt ô vì chỉ có 1 con). Nét thật 727x616 @142,177: bi cầu đỏ-vàng, còi
+     báo động, mắt cyan, kẹp biên bản + tên lửa mini. Phần trắng còn lại là
+     giáp bạc trên thân — nét vẽ, không phải nền kẹt. */
+  emergencyBot: 'assets/img/baked/emergency_bot.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null, wgStations12: null, tuLinhPets: null, emergencyBot: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -489,6 +509,13 @@ function loadOne(src) {
      win-graveyard.js vẽ cổng vector + nền BSOD chuyển sắc, [E] vẫn dùng được. */
   jobs.push(loadOne(ASSETS.wgProps).then(im => { IMG.wgProps = im; }));
   jobs.push(loadOne(ASSETS.wgBg).then(im => { IMG.wgBg = im; }));
+  jobs.push(loadOne(ASSETS.wgStations12).then(im => { IMG.wgStations12 = im; }));
+  /* V69: sheet Tứ Linh — vào jobs vì pet lẽo đẽo theo nhân vật ngay khung hình
+     đầu; thiếu ảnh thì companion-pets.js chỉ bỏ vẽ, bốn kỹ năng vẫn chạy. */
+  jobs.push(loadOne(ASSETS.tuLinhPets).then(im => { IMG.tuLinhPets = im; }));
+  /* V72: bot trực ca — vào jobs như các ảnh bake khác; thiếu ảnh thì
+     emergency-bot.js vẽ bot bằng vector tam giác+đèn, tính năng vẫn chạy. */
+  jobs.push(loadOne(ASSETS.emergencyBot).then(im => { IMG.emergencyBot = im; }));
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

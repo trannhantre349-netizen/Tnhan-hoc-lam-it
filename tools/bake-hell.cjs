@@ -718,4 +718,48 @@ async function copyAsPng(srcRel, outRel) {
   await bakeCells('assets/img/win_graveyard_props.png', 'assets/img/baked/win_graveyard_props.png',
     [[0, 420], [421, 716], [717, 1041], [1042, 1375]], 230, 250, 246, 240);
   await copyAsPng('assets/img/win_graveyard_bg.png', 'assets/img/baked/win_graveyard_bg.png');
+  /* ============================================================
+     V69 — 4 THẦN THÚ TỨ LINH (tu_linh_pets.png)
+     WebP lossy 1376x768 mang đuôi .png, NỀN TRẮNG THUẦN (4 góc 252..255,
+     flood từ 4 mép ăn 82.6% diện tích).
+     Profile mực (tools/_probe-tl.cjs): 1 hàng duy nhất (dòng đặc 185..535),
+     4 dải cột KHÔNG đều — 57..347(291x306, xanh ngọc = Thanh Long) |
+     399..657(259x233, xám trắng = Bạch Hổ) | 721..987(267x351, đỏ cam =
+     Phượng Hoàng) | 1037..1318(282x206, xanh rêu = Thần Quy).
+     Khe trắng giữa các con rộng 52 / 63 / 49px nên dải cột đặt GIỮA KHE,
+     không cắt lưới đều 344px (lưới đều ăn mất 5px đuôi Thanh Long và sừng
+     Bạch Hổ).
+     bakeCells chứ không bake(): phượng có túm lửa đuôi bay rời, long có
+     vẩy+water scroll, quy có mai + quầng xanh — biggestBlob() sẽ bỏ sót.
+     fitH=112 co cả bốn con về cùng chiều cao 128→112px rồi neo ĐÁY tại
+     foot=118, ô 160x122: con NGANG NHẤT là Thần Quy ra đúng 153px, còn 7px
+     lề. Ảnh ra 640x122 = 1 hàng x 4 cột; companion-pets.js cắt
+     cw = img.width / 4 và vẽ cao 44–48px (~2.4x supersample). */
+  await bakeCells('assets/img/tu_linh_pets.png', 'assets/img/baked/tu_linh_pets.png',
+    [[0, 372], [373, 688], [689, 1011], [1012, 1375]], 160, 122, 118, 112);
+  /* ============================================================
+     V70 — 2 TRẠM NÉT CHO Ải 1 & Ải 2 KHU 8 (win_graveyard_stations_12.png)
+     WebP 1376x768 mang đuôi .png, NỀN TRẮNG THUẦN (4 góc 252..255).
+     Profile mực (tools/_probe-wg12.cjs): đúng 2 dải cột, KHÔNG sát nhau —
+       c0 Bia Mộ Windows XP  575x638 @58,61   (chân taper tới dòng 698)
+       c1 Lăng Mộ PPM Lậu   594x682 @740,35   (chân taper tới dòng 716)
+     KHE TRẮNG 633..739 rộng 107px nên cắt lưới đều 688px là an toàn tuyệt đối
+     (cột ít mực nhất vùng giữa = 0). Không cần dò chạy dòng như V67.
+     bakeCells chứ không bake(): cả hai công trình đều có nét rời — ngọn lửa
+     xanh, bia con, mảnh vụn bay — biggestBlob() sẽ khoét mất.
+     fitH=330 co nét cao nhất (682px) xuống 330 để win-graveyard.js vẽ 155–175px
+     mà vẫn còn ~2x supersample (ảnh sắc nét đúng yêu cầu, không vỡ hạt).
+     Ô 320x340 neo đáy foot=336: cột 0 ra ~297px ngang (lề 11px mỗi bên), cột 1
+     ~287px. Ảnh ra 640x340 = 1 hàng x 2 cột, WG12_INK ghi đúng nét từng ô. */
+  await bakeCells('assets/img/win_graveyard_stations_12.png',
+    'assets/img/baked/win_graveyard_stations_12.png',
+    [[0, 687], [688, 1375]], 320, 340, 336, 330);
+  /* ============================================================
+     V72 — BOT TRỰC CA KHẨN CẤP (emergency_bot.png)
+     WebP mang đuôi .png, NỀN TRẮNG THUẦN. emergency-bot.js chỉ vẽ MỘT con
+     bay quanh nhân vật nên không cần cắt ô — bakeFlat giữ nguyên khung ảnh
+     nguồn, chỉ đổi kênh alpha (flood từ 4 biên + feather 2px).
+     pocketMin=0: vỏ robot màu bạc/trắng là NÉT VẼ thật, kẹt kín trong thân,
+     tẩy theo cụm sẽ ăn thủng bụng bot. */
+  await bakeFlat('assets/img/emergency_bot.png', 'assets/img/baked/emergency_bot.png', 0);
 })().catch(e => { console.error('LỖI: ' + e.stack); process.exit(1); });

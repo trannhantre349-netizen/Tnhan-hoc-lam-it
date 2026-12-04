@@ -42,6 +42,16 @@ const WG_CW = 230, WG_CH = 250, WG_FOOT = 246;
 const WG_INK = [[217, 240], [185, 240], [208, 240], [163, 240]];
 const WG_CELL = { gate: 0, tomb: 1, ghost: 2, altar: 3 };
 
+/* V70 — SHEET NÉT RIÊNG CHO Ải 1 & Ải 2 (baked/win_graveyard_stations_12.png).
+   Hai trạm này trước đây phóng lại ô bia mộ nhỏ của wgProps (nét chỉ cao 240px
+   trong khi vẽ tới 104px, rồi cộng thêm cluster 3 bia trùng) nên hình vỡ và
+   rối. Sheet mới giữ nguyên nét 330px từ ảnh gốc 1376x768 → vẽ 160–170px còn
+   ~2x supersample, nét sạch hẳn. WG12_INK đo từ chính ảnh bake (bakeCells in
+   bảng "cN nét WxH"), ô 320x340, đáy nét tại dòng 336. */
+const WG12_CW = 320, WG12_CH = 340, WG12_FOOT = 336;
+const WG12_INK = [[297, 330], [287, 330]];
+const WG12_CELL = { xp: 0, keygen: 1 };
+
 /* CỔNG VÀO KHU 8 ở cuối Phố Ngoài. x = THẾ GIỚI (STREET world 2880),
    y = ĐIỂM CHÂN. 2810 cách trần đi bộ 45px và cách Cổng Địa Ngục (2620) 190px
    nên hai vòm không đè nhau; STREET không có mục SCENE_BOXES → không tường ẩn.
@@ -54,14 +64,16 @@ const WG_GATE_CORE = 46;
 const WG_PORTAL = { x: 120, y: 528, r: 58, pk: 420, h: 130 };
 const WG_PK = 430;
 
-/* Bốn trạm Bí Kíp. x = THẾ GIỚI, y = ĐIỂM CHÂN. Cỡ 84–112px cân với nhân vật
-   (~56px nền × WG_P_SCALE 1.2). */
+/* Bốn trạm Bí Kíp. x = THẾ GIỚI, y = ĐIỂM CHÂN. Trạm 3–4 cỡ 96–112px cân với
+   nhân vật (~56px nền × WG_P_SCALE 1.2). Trạm 1–2 dùng sheet nét riêng V70 nên
+   s.h là CHIỀU CAO NÉT thật: 160/170px, chân vẫn đặt trên lề đường tại y 528 và
+   đỉnh nét 370/360 nằm DƯỚI bảng hiệu (hvCap ở ~322) → hình không đè chữ. */
 const WG_STATIONS = [
-  { n: 1, id: 'wg_slmgr', cell: WG_CELL.tomb, x: 620, y: 528, h: 104, r: 62, pk: WG_PK,
+  { n: 1, id: 'wg_slmgr', cell: WG_CELL.tomb, st12: WG12_CELL.xp, x: 620, y: 528, h: 160, r: 62, pk: WG_PK,
     mg: 'slmgr', xp: 65, coin: 110, rgb: '56,189,248',
     act: '[E] 🪦 BÍ KÍP 1 · ẤN CHÚ SLMGR', sign: '🪦 BIA MỘ WINDOWS XP' },
-  { n: 2, id: 'wg_keygen', cell: WG_CELL.tomb, x: 1150, y: 528, h: 100, r: 68, pk: WG_PK,
-    mg: 'keygen', xp: 75, coin: 130, rgb: '148,163,184', cluster: 3,
+  { n: 2, id: 'wg_keygen', cell: WG_CELL.tomb, st12: WG12_CELL.keygen, x: 1150, y: 528, h: 170, r: 68, pk: WG_PK,
+    mg: 'keygen', xp: 75, coin: 130, rgb: '148,163,184',
     act: '[E] 👻 BÍ KÍP 2 · TRỤC XUẤT MÃ ĐỘC', sign: '👻 KHU MỘ PHẦN MỀM LẬU' },
   { n: 3, id: 'wg_reg', cell: WG_CELL.altar, x: 1680, y: 528, h: 112, r: 62, pk: WG_PK,
     mg: 'reg', xp: 80, coin: 140, rgb: '45,212,191',
@@ -163,6 +175,22 @@ function wgProp(g, cell, wx, feetY, h, flip, alpha) {
   if (alpha != null) g.globalAlpha = alpha;
   try { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; } catch (e) {}
   if (flip) { g.translate(wx, 0); g.scale(-1, 1); g.translate(-wx, 0); }
+  g.drawImage(im, sx, sy, ink[0], ink[1], wx - dw / 2, feetY - dh, dw, dh);
+  g.restore();
+  return true;
+}
+
+/* V70 — Ải 1 & Ải 2 vẽ từ sheet nét riêng (cw = img.width / 2). Lấy ô NÉT chứ
+   không lấy cả ô nên ĐƯỜNG CHÂN luôn khớp dòng 336 khi co về 160–170px, và vì
+   nét nguồn cao 330px nên hình còn ~2x supersample — sắc nét, không lem. */
+function wgSt12(g, col, wx, feetY, h, alpha) {
+  const im = wgImg('wgStations12'), ink = WG12_INK[col];
+  if (!im || !im.width || !ink) return false;
+  const k = h / ink[1], dw = ink[0] * k, dh = ink[1] * k;
+  const sx = col * WG12_CW + Math.round((WG12_CW - ink[0]) / 2), sy = WG12_FOOT - ink[1];
+  g.save();
+  if (alpha != null) g.globalAlpha = alpha;
+  try { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; } catch (e) {}
   g.drawImage(im, sx, sy, ink[0], ink[1], wx - dw / 2, feetY - dh, dw, dh);
   g.restore();
   return true;
@@ -519,12 +547,11 @@ function wgPortalDraw(g, x, y, t) {
 /* ---------- 10. TRẠM: vẽ + bảng hiệu + mộ trang trí ---------- */
 function wgStArt(g, s, t) {
   const feetY = s.y + 2;
-  if (s.cluster) {
-    /* Khu mộ phần mềm lậu: ba bia mộ so le nhau quanh trạm. */
-    wgProp(g, WG_CELL.tomb, s.x - 52, feetY + 4, s.h * .78, false, 1);
-    wgProp(g, WG_CELL.tomb, s.x + 54, feetY + 6, s.h * .72, true, 1);
-  }
-  if (!wgProp(g, s.cell, s.x, feetY, s.h, false, 1)) {
+  if (s.st12 != null && wgSt12(g, s.st12, s.x, feetY, s.h, 1)) return;
+  /* Không có sheet V70 (cache cũ / bake chưa chạy) thì vẽ lại ô bia mộ
+     wgProps cột 1 ở ĐÚNG cỡ cũ 104px — co 104px ô nét 240px vẫn còn ~2.3x,
+     còn kéo s.h=160 từ nét 240px là vỡ ảnh ngay trước mắt. */
+  if (!wgProp(g, s.cell, s.x, feetY, s.st12 != null ? 104 : s.h, false, 1)) {
     g.save();
     g.strokeStyle = 'rgba(' + s.rgb + ',.85)'; g.lineWidth = 3;
     if (typeof rr === 'function') { rr(g, s.x - 40, feetY - s.h, 80, s.h, 12); g.stroke(); }
