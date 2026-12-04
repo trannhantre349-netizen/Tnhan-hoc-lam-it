@@ -216,10 +216,32 @@ const ASSETS = {
   /* V62: SƠN MÔN TU TIÊN — cổng Khu 7 dựng ở quảng trường Khu 1, thay trụ xanh
      vẽ bằng hình học. bakeFlat như heaven_gate: WebP VP8X 1024x1024 nền trắng,
      nét 782x858 @(122,90); xianxia.js neo ĐÁY nét xuống mặt sân. */
-  xianxiaGate: 'assets/img/baked/xianxia_gate.png?v=1'
+  xianxiaGate: 'assets/img/baked/xianxia_gate.png?v=1',
+  /* V65: 5 PHÁP BẢO của Tàng Bảo Các Tu Tiên — 1 hàng x 5 cột, ô 112x108, nét
+     cao 96 neo đáy dòng 104 (bakeCells trong tools/bake-hell.cjs):
+     c0 Linh Thạch (đá linh khí) · c1 Bồi Nguyên Đan · c2 hồ lô Đan Điền ·
+     c3 Bí Kíp Đột Phá · c4 Thanh Vân Phi Kiếm. Runtime cắt cw = width / 5. */
+  xianxiaShop: 'assets/img/baked/xianxia_shop_items.png?v=1',
+  /* V66: 4 ĐỒNG MÔN PHI HÀNH — 1 hàng x 4 cột, ô 150x140, nét cao 128 neo đáy
+     dòng 134 (bakeCells trong tools/bake-hell.cjs):
+     c0 Kiếm Tu Sư Huynh trên phi kiếm · c1 Linh Hạc Sư Tỷ cưỡi hạc ·
+     c2 Hồ Lô Đạo Hữu ngồi hồ lô · c3 Tiên Vân Tiểu Sư Muội đạp mây.
+     Runtime cắt cw = width / 4 và vẽ cao 54–64px. */
+  xianxiaDisciples: 'assets/img/baked/xianxia_disciples_fly.png?v=1',
+  /* V67: KHU 8 NGHĨA TRANG WIN DẠO — 2 ảnh nguồn WebP 1376x768 mang đuôi .png,
+     bake bằng tools/bake-hell.cjs:
+       wgProps  1 hàng x 4 cột, ô 230x250, nét cao 240 neo đáy dòng 246
+                (bakeCells, dải cột KHÔNG đều vì quầng USB chạm tế đàn):
+                c0 Cổng CRT · c1 Bia mộ Windows · c2 Ma Đạo Sĩ cầm USB Boot ·
+                c3 Tế đàn Registry. Runtime cắt cw = width / 4, vẽ cao 60–165px.
+       wgBg     1376x768 kín nét (4 góc là trời đêm) → copyAsPng, không tẩy nền;
+                win-graveyard.js ghép LẬT GƯƠNG thành đại lộ 2500px như xianxiaBg.
+     Thiếu ảnh thì win-graveyard.js vẽ fallback cổng/khu mộ bằng hình học. */
+  wgProps: 'assets/img/baked/win_graveyard_props.png?v=1',
+  wgBg: 'assets/img/baked/win_graveyard_bg.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -456,6 +478,17 @@ function loadOne(src) {
      Khu 7 ngay từ khung hình đầu; thiếu ảnh thì xianxia.js vẽ lại trụ ngọc
      vector cũ, [E] ☯️ PHI THĂNG vẫn dùng được. */
   jobs.push(loadOne(ASSETS.xianxiaGate).then(im => { IMG.xianxiaGate = im; }));
+  /* V65: sheet 5 pháp bảo Tàng Bảo Các — để NGOÀI jobs như 4 sheet cầm tay
+     V58/V59: chỉ Cửa hàng cần, thiếu ảnh thì ô icon trống, mua bán vẫn chạy. */
+  loadOne(ASSETS.xianxiaShop).then(im => { IMG.xianxiaShop = im; });
+  /* V66: 4 đồng môn phi hành — vào jobs như nền Khu 7 vì đàn NPC vẽ ngay từ
+     khung hình đầu; thiếu ảnh thì xianxia-disciples.js chỉ bỏ vẽ, không lỗi. */
+  jobs.push(loadOne(ASSETS.xianxiaDisciples).then(im => { IMG.xianxiaDisciples = im; }));
+  /* V67: 2 ảnh Khu 8 — vào jobs vì cổng nghĩa trang dựng ở CUỐI PHỐ NGOÀI ngay
+     từ khung hình đầu và nền Khu 8 cần lúc bước vào; thiếu ảnh thì
+     win-graveyard.js vẽ cổng vector + nền BSOD chuyển sắc, [E] vẫn dùng được. */
+  jobs.push(loadOne(ASSETS.wgProps).then(im => { IMG.wgProps = im; }));
+  jobs.push(loadOne(ASSETS.wgBg).then(im => { IMG.wgBg = im; }));
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

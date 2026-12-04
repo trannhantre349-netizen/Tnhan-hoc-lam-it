@@ -88,6 +88,17 @@ function czBlocked() {
   return CZ.busy;
 }
 
+/* Chuột/vuốt nảy ra từ BÊN TRONG một modal (Bảng Cảnh Giới, Tàng Bảo Các, Bản
+   đồ, Nhiệm vụ, Cài đặt) thì module này phải rút hẳn tay: không preventDefault
+   thì trình duyệt mới cuộn được danh sách, vì #app mang transform:scale và
+   html, body mang touch-action:none. czBusy() đã quét openModalEl() nhưng chỉ
+   nhớ kết quả 120ms — cú đầu tiên sau khi mở bảng có thể lọt — nên kiểm tra
+   thẳng e.target ở từng handler. */
+function czInModal(t) {
+  try { if (typeof openModalEl === 'function' && openModalEl()) return true; } catch (e) {}
+  try { return !!(t && t.closest && t.closest('.modal')); } catch (e) { return false; }
+}
+
 function czClamp(v) { return Math.max(CZ.min, Math.min(CZ.max, v)); }
 function czMoving() { try { return !!(S && S.p && S.p.moving); } catch (e) { return false; } }
 
@@ -360,7 +371,7 @@ function czBuild() {
 
 /* ---------- CHUỘT: CON LĂN ---------- */
 cv.addEventListener('wheel', (e) => {
-  if (czBusy()) return;
+  if (czBusy() || czInModal(e.target)) return;
   e.preventDefault();
   czSet(CZ.want * Math.exp(-e.deltaY * .0014));
 }, { passive: false });
@@ -368,7 +379,7 @@ cv.addEventListener('wheel', (e) => {
 /* ---------- PHÍM + / − / 0 / C ---------- */
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;   // nhường Ctrl+= / Ctrl+- của trình duyệt
-  if (czBusy()) return;
+  if (czBusy() || czInModal(e.target)) return;      // đang mở bảng: nhường phím cho danh sách
   try { if (typeof isTypingField === 'function' && isTypingField(e.target)) return; } catch (e2) {}
   const k = e.key;
   if (k === '+' || k === '=') czZoom(CZ_STEP);
@@ -413,7 +424,9 @@ function czDragEnd(replay) {
 }
 
 window.addEventListener('pointerdown', (e) => {
-  if (CZ.replay || CZ.drag || e.target !== cv) return;   // HUD/modal/joystick: không phải canvas
+  if (CZ.replay) return;
+  if (czInModal(e.target)) return;                   // bảng đang mở: không giữ cú bấm
+  if (CZ.drag || e.target !== cv) return;            // HUD/modal/joystick: không phải canvas
   /* Chỉ giành sự kiện khi thật sự có cái để kéo: khung phóng còn dư (z > 1),
      hoặc map cuộn ngang — V53 kéo được cả ở 1.0x nhờ đẩy _camX. Ở WORLD/HEAVEN
      mà đang 1.0x thì kéo không đi đâu cả, để nguyên cho game bấm normal. */
@@ -435,6 +448,8 @@ window.addEventListener('pointerdown', (e) => {
 
 window.addEventListener('pointermove', (e) => {
   const d = CZ.drag; if (!d || d.id !== e.pointerId) return;
+  /* Con trỏ chui vào vùng bảng: buông thế kéo ngay để mặc trình duyệt cuộn. */
+  if (czInModal(e.target)) { czDragEnd(false); return; }
   const mx = e.clientX - d.x, my = e.clientY - d.y;
   if (!d.moved) {
     if (Math.abs(mx) < CZ_TAP_PX && Math.abs(my) < CZ_TAP_PX) return;
@@ -476,7 +491,8 @@ function czOnCv(t) { return t && t.target === cv; }
 
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 2) return;
-  if (czBusy() || !czOnCv(e.touches[0]) || !czOnCv(e.touches[1])) { CZ.pinch = null; return; }
+  if (czBusy() || czInModal(e.target) ||
+      !czOnCv(e.touches[0]) || !czOnCv(e.touches[1])) { CZ.pinch = null; return; }
   CZ.drag = null;                    // huỷ cú giữ một ngón đang chờ phân loại
   CZ.pinch = { d: Math.max(12, czDist(e.touches[0], e.touches[1])), z: CZ.want };
   e.preventDefault(); e.stopPropagation();
@@ -485,7 +501,7 @@ window.addEventListener('touchstart', (e) => {
 window.addEventListener('touchmove', (e) => {
   if (!CZ.pinch) return;
   if (e.touches.length !== 2) { CZ.pinch = null; return; }
-  if (czBusy()) { CZ.pinch = null; return; }
+  if (czBusy() || czInModal(e.target) || czInModal(e.touches[0].target)) { CZ.pinch = null; return; }
   czSet(CZ.pinch.z * czDist(e.touches[0], e.touches[1]) / CZ.pinch.d);
   e.preventDefault(); e.stopPropagation();
 }, { capture: true, passive: false });

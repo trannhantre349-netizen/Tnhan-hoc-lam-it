@@ -646,4 +646,76 @@ async function copyAsPng(srcRel, outRel) {
      nguyên khổ 1024x1024, flood-fill nền trắng từ 4 biên + feather 2px. bbox
      nét in ra dưới đây là số liệu duy nhất xianxia.js chép vào XX_GATE_INK. */
   await bakeFlat('assets/img/xianxia_gate.png', 'assets/img/baked/xianxia_gate.png', 0);
+  /* ============================================================
+     V65 — 5 PHÁP BẢO CỦA TÀNG BẢO CÁC (xianxia_shop_items.png)
+     WebP lossless VP8X 1376x768 mang đuôi .png, NỀN TRẮNG THUẦN
+     (4 góc 252..255) và 5 món KHÔNG chạm nhau — khe trắng hẹp nhất
+     36px, mép ô sát nét nhất 5px — nên flood-fill theo biên TỪNG Ô
+     an toàn, không cụm nào thông sang cụm bên cạnh.
+     Profile mực (tmp/v65-probe.cjs):
+       c0 208x231 @(56,260)   đá linh khí      | c1 227x216 @(314,265) đan dược
+       c2 222x199 @(579,273)  hồ lô đan điền   | c3 227x219 @(843,268) bí kíp
+       c4 226x241 @(1105,254) thanh phi kiếm
+     bakeCells chứ không bake(): c3 có mảnh văng/linh khí rời quanh quyển
+     sách và c4 có quầng kiếm khí tách rời lưỡi kiếm — biggestBlob() sẽ ăn
+     mất 3-8% nét. Dải cột cắt giữa khe trắng, fitH=96 (khuôn của 4 sheet
+     cầm tay V58/V59) co món cao nhất (241px) xuống 96px: ô 112x108, món
+     NGANG NHẤT là hồ lô (222x199) ra đúng 107px — để 96 chứ không 100 vì
+     với 100px nó phình tới 112px = sát khít mép ô.
+     foot=104 neo ĐÁY từng món xuống cùng một đường chân (chân đá 490,
+     đáy hồ lô 471, mũi kiếm 494 — lệch nhau tới 23px nguồn) nên
+     xianxia-shop.js chỉ cần vẽ nguyên ô, không dò bbox.
+     ẢNH RA 560x108 = 1 hàng x 5 cột, runtime cắt cw = img.width / 5. */
+  await bakeCells('assets/img/xianxia_shop_items.png', 'assets/img/baked/xianxia_shop_items.png',
+    [[0, 288], [289, 559], [560, 821], [822, 1087], [1088, 1375]], 112, 108, 104, 96);
+  /* ============================================================
+     V66 — 4 ĐỒNG MÔN PHI HÀNH (xianxia_disciples_fly.png)
+     WebP lossy 1376x768 mang đuôi .png, NỀN TRẮNG THUẦN (4 góc 252..255).
+     Profile mực (tmp/v66-probe.cjs):
+       chạy cột 44..363(320) | 381..700(320) | 735..1038(304) | 1070..1322(253)
+       khe trắng giữa các con chỉ 17 / 34 / 31px — lưới đều 344px cắt LÏ thân
+       con 1 và con 2, nên dải cột đặt giữa khe: 0..371 | 372..716 | 717..1053 |
+       1054..1375.
+     bakeCells chứ không bake(): cụm to nhất chỉ ăn 93.9–99.4% nét — dải lụa
+     sau lưng và vệt kiếm khí bay rời khỏi thân, biggestBlob() sẽ bỏ lại.
+     fitH=128 co cả bốn con về cùng chiều cao 128px (nguồn cao 272..342px) rồi
+     neo ĐÁY tại foot=134, ô 150x140: con ngang nhất sau co đúng 124px, còn 13px
+     lề hai bên. Ảnh ra 600x140 = 1 hàng x 4 cột, runtime cắt cw = img.width / 4
+     và vẽ cao 54–64px (~2x supersample) nên nét không vỡ khi zoom camera. */
+  await bakeCells('assets/img/xianxia_disciples_fly.png', 'assets/img/baked/xianxia_disciples_fly.png',
+    [[0, 371], [372, 716], [717, 1053], [1054, 1375]], 150, 140, 134, 128);
+  /* ============================================================
+     V67 — 4 MÓN KHU 8 NGHĨA TRANG WIN DẠO (win_graveyard_props.png)
+     WebP 1376x768 mang đuôi .png, NỀN TRẮNG THUẦN (4 góc 252..255).
+     Profile mực (tmp/v67-probe.cjs + tmp/v67-split.cjs):
+       c0 Cổng CRT  392x434 @27,149  chân 582
+       c1 Bia Windows 291x378 @424,211 chân 588   (khe trắng 419..423 — 5px!)
+       c2 Ma Đạo Sĩ + USB 293x338 @749,197 chân 534
+       c3 Tế đàn Registry 305x449 @1042,140 chân 588
+     LƯỚI ĐỀU 344px (0..343|344..687|688..1031|1032..1375) cắt ĐÔI VÌ thật:
+     nét c1 tràn sang trái tới 344, nét c3 tràn tới 688 — quầng sáng của cây
+     USB (dứt ~1015) và dải linh khí xanh của tế đàn (bắt đầu ~1035) CHẠM NHAU,
+     cả ảnh không còn một cột trắng trọn vẹn nào giữa món 3 và món 4 (cột ít
+     mực nhất cả vùng 960..1160 vẫn 32px).
+     KHE CẮT KHÔNG CHỌN THEO MÀU mà theo CHẠY DÒNG (tmp/v67-runs.cjs): ở 9 cột
+     1042..1050 hai món NẰM HAI DÃY KHÁC NHAU — đuôi quầng USB y288..341 và
+     MỒM ĐÁ RÊU của tế đàn y543..578. Cắt sớm hơn 1042 (đã thử 1031|1032) bỏ
+     vào ô3 vệt sáng 19 cột; cắt muộn hơn 1050 lại nhét MẢNH ĐÁ RÊU ĐẶC 9x36
+     vào ô2 — mảnh đá nhìn rõ hơn vệt sáng nhiều. 1041|1042 là khe duy nhất
+     vừa giữ trọn quầng USB trong ô2, vừa chỉ để lại vệt sáng MỜ 5x23 = 44px
+     ở mép trên trái ô3 (tmp/v67-seam.cjs đo lại sau khi bake: 4 ô đều 0/500
+     pixel đặc ở 2 cột biên — không nét nào bị cắt). Hai dải cột vì thế KHÔNG
+     đều: 0..420 | 421..716 | 717..1041 | 1042..1375.
+     bakeCells chứ không bake(): cả 4 món đều có nét rời (đèn lồng ma, đốm nến,
+     tia sáng USB, cuộn biểu ngữ bay) — biggestBlob() sẽ ăn mất.
+     fitH=240 co món cao nhất (449px) xuống 240, ô 230x250 chân 246: món NGANG
+     NHẤT là cổng CRT ra đúng 217px, còn 13px lề. Ảnh ra 920x250 = 1 hàng x 4
+     cột, win-graveyard.js cắt cw = img.width / 4 và vẽ 60..165px.
+     NỀN Khu 8 (win_graveyard_bg.png): WebP 1376x768, 99.9% pixel CÓ mực, 4 góc
+     là trời đêm 23..71 → KHÔNG flood-fill (không có nền trắng mà tẩy), chỉ đổi
+     container sang PNG thật như xianxia_bg/hell_bg. Một bản cao 600 → rộng
+     1075px, dải chân đi được 435..555 đo từ chính profile dòng của ảnh này. */
+  await bakeCells('assets/img/win_graveyard_props.png', 'assets/img/baked/win_graveyard_props.png',
+    [[0, 420], [421, 716], [717, 1041], [1042, 1375]], 230, 250, 246, 240);
+  await copyAsPng('assets/img/win_graveyard_bg.png', 'assets/img/baked/win_graveyard_bg.png');
 })().catch(e => { console.error('LỖI: ' + e.stack); process.exit(1); });

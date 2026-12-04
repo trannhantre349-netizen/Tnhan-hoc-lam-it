@@ -12,6 +12,99 @@
 
    Thêm tài nguyên mới? Cập nhật cả ASSETS.js và PRECACHE bên dưới.
    ============================================================ */
+/* v1.127 (V67): KHU 8 — NGHĨA TRANG WIN DẠO (module mới js/win-graveyard.js
+   theo khuôn js/hell.js + js/xianxia.js — ADD-ONLY, nạp TRƯỚC js/camera-zoom.js
+   nên ăn trước wrapper zoom/pan của cảnh cuối Phố Ngoài). Cổng Nghĩa Trang CRT
+   dựng ở CUỐI PHỐ NGOÀI (STREET) x≈2810 y≈475 — ngay sau căn nhà 2790, cách xa
+   HL_GATE 2620 và XX_GATE 1670 nên ba cổng không đè nhau. Khu 8 là đại lộ 2500x600
+   cuộn ngang theo _camX, nền baked/win_graveyard_bg.png ghép LẬT GƯƠNG 3 thân
+   (1 tile 1075px ở cao 600 → dải 3225px), dải chân đi được 435..555 đo từ profile
+   dòng của chính ảnh nền. Sheet mới baked/win_graveyard_props.png (1 hàng x 4 cột
+   ô 230x250, nét cao 240 neo đáy dòng 246) do bakeCells cắt theo khe trắng đo được
+   0..420 | 421..716 | 717..1041 | 1042..1375: c0 Cổng CRT · c1 Bia mộ Windows ·
+   c2 Ma Đạo Sĩ cầm USB Boot · c3 Tế đàn Registry. Không khí: sương BSOD xanh sát
+   mặt đường, đốm ma fire xanh trôi, bia mộ c1 rải hai vỉa hè. 4 Bí Kíp Win Dạo
+   Thất Truyền (slmgr, trục xuất keygen/KMS fake, regedit, hồi sinh BSOD 0x7B) mở
+   bằng modal canvas nền #041526 dùng chung họ minigame với xianxia.js — chuột,
+   chạm, phím tắt, thưởng Coin + EXP CHỈ lần đầu (S.missionsDone). Trạng thái
+   nằm hết trong module, không đụng saveData(). CACHE_NAME tăng lên it-game-v1.127.
+   ============================================================ */
+/* v1.128 (V67-D1): js/win-graveyard.js lần đầu TỒN TẠI trên đĩa. Trước khung này
+   PRECACHE đã liệt kê './js/win-graveyard.js' nhưng file chưa viết → addAll lỗi,
+   cache v1.127 dựng không trọn nên client vẫn chạy bản cũ. Tăng lên it-game-v1.128
+   để nghĩa trang (cổng CRT cuối Phố Ngoài + đại lộ 2500px cuộn ngang) chắc chắn
+   được nạp lại. */
+/* v1.129 (V67-D2): bổ sung 4 minigame "Bí Kíp Win Dạo Thất Truyền" vào cùng
+   js/win-graveyard.js — hộp ải DOM #wg-mini (chuột + chạm + ESC), 30/20/32/26
+   giây, thưởng Coin + EXP CHỈ lần đầu qua addXP/addCoin/saveGame; Bí Kíp 4 cấp
+   thêm danh hiệu 🧙 Pháp Sư Hồi Sinh Hệ Thống và buff +35% EXP 180 giây.
+   Tăng lên it-game-v1.129 để trình đang giữ v1.128 nạp lại module. */
+/* v1.130 (V67-D2b): dọn 4 ải vừa viết — ải keygen chia 5 làn bay cố định để chip
+   không chồng nhau (bấm nhầm file hệ thống vì file lậu nằm đè), sửa nhãn trùng
+   biểu tượng ở banner + đầu hộp ải, gọn chuỗi slmgr /ipk trong ô nút, vẽ lại Ma
+   Đạo Sĩ có mũ vành + râu và nới dải chú ngữ BSOD. Tăng lên it-game-v1.130. */
+/* v1.126 (V66): ĐỒNG MÔN TU TIÊN PHI HÀNH TRÊN KHÔNG (module mới
+   js/xianxia-disciples.js — ADD-ONLY, đàn thực thể tự chủ theo kiến trúc
+   js/bunnies.js, nạp sau js/xianxia-shop.js, trước js/camera-zoom.js).
+   Sheet mới baked/xianxia_disciples_fly.png (1 hàng x 4 cột, ô 150x140, nét
+   cao 128 neo đáy dòng 134; bakeCells trong tools/bake-hell.cjs cắt theo khe
+   trắng 0..371 | 372..716 | 717..1053 | 1054..1375 vì khe chỉ 17-34px, lưới
+   đều 344px cắt lìa thân con 1 và 2): Kiếm Tu Sư Huynh trên phi kiếm, Linh Hạc
+   Sư Tỷ cưỡi hạc, Hồ Lô Đạo Hữu ngồi hồ lô, Tiên Vân Tiểu Sư Muội đạp mây.
+   Khu 7 luôn có 6-8 đồng môn chia hai dải cao (trượt trên nóc tháp/thác nước
+   y 120..240) và thấp (lượn quanh sân bạch ngọc y 340..490); Khu 1, Phố Ngoài
+   và Khu 4 chỉ hiện khi bật ☯️ Linh Khí Tu Tiên, tắt sang Nắng/Mưa/Matrix/Tuyết
+   hoặc vào nhà thì ẩn ngay. Chuyển động: nhấp nhô sin, nghiêng người khi đổi
+   hướng, lật theo dir, bóng dưới đất alpha 0.16 bán độ cao, vệt kiếm khí / hạt
+   linh khí vàng dùng POOL CỐ ĐỊNH 120 hạt (không cấp phát mỗi khung). Bọc
+   wrapper vẽ theo cảnh nên dải cao nằm trên mái nhà mà vẫn dưới HUD, dải thấp
+   xếp trước/sau nhân vật; đồng bộ window._camX ở STREET + XIANXIA nên theo sát
+   camera-zoom và khổ 844x390. Mỗi đồng môn có danh hiệu riêng vẽ gọn dưới pháp
+   bảo, tới gần 110px là buông câu đối thoại Tu Tiên-IT; bấm/chạm trực tiếp hoặc
+   [E] Luận Đạo → lộn kiếm lễ, +20..40 Tu Vi, +30..60 Coin (hoặc +20 Linh Lực
+   nếu đã mở Đan Điền), buff ☯️ Đồng Môn Hộ Pháp +15% bay/chạy 20 giây, mỗi
+   người nghỉ 25 giây để chống spam. Toàn bộ trạng thái nằm trong module, không
+   đụng saveData(). CACHE_NAME tăng lên it-game-v1.126.
+   ============================================================ */
+/* v1.125 (V65): TÀNG BẢO CÁC TU TIÊN — cửa hàng vật phẩm Tu Tiên, thanh Đan
+   Điền và cơ chế Ngự Kiếm Phi Hành (module mới js/xianxia-shop.js — ADD-ONLY,
+   nạp sau js/cultivation-rank.js, trước js/camera-zoom.js). Tab thứ ba
+   "☯️ Tàng Bảo Các" trong #shop-modal, đi kèm 2 tab IT sẵn có của skins.js;
+   5 pháp bảo cắt từ sheet mới baked/xianxia_shop_items.png (1 hàng x 5 cột,
+   cw = img.width / 5) vẽ lên canvas trong từng dòng, không dùng emoji.
+   Linh Thạch 150 Coin (gói 5 viên 680) — dùng: +60 Linh Lực Đan Điền hoặc đổi
+   thẳng +120 Tu Vi, và tự tiêu 1 viên để hồi 1 mạng trong ải Độ Kiếp Server
+   (khu 7) bằng cách bọc XX_MG_JIE.tick. Bồi Nguyên Đan 350 — +350 Tu Vi nhân
+   hệ số Đột Phá và Ngày/Đêm kèm hào quang vàng. Đan Điền 5 cấp
+   600/1200/2200/3600/5500 mở maxQi 180→650 và +25% tốc độ tụ linh mỗi cấp
+   (nhân đôi khi đêm và ở Khu 7); thanh Qi mini + nút ⚡ Vận Công gắn ngay dưới
+   thẻ cảnh giới V64. Bí Kíp Đột Phá 900 Coin/5 phút hoặc vĩnh viễn 3 tầng
+   1500/3200/6000 = +40/60/80% toàn bộ Tu Vi, cộng +50% Coin thưởng khi vượt
+   cảnh giới mới kèm cột sáng bùng nổ. Thanh Vân Phi Kiếm 2500 mở vĩnh viễn,
+   bật/tắt bằng nút ⚔️ trên HUD: drawChibi nâng nhân vật lơ lửng 12px nhấp nhô
+   theo sin, vẽ kiếm + vệt kiếm khí + dải linh khí bay sau, cafeSpd nhân 1.45
+   nên không còn bị chậm lại ở mọi bản đồ ngoài trời.
+   Toàn bộ trạng thái nằm ở khoá phụ it_xianxia_shop_v1 (không đụng saveData()
+   của game.js — save chính vẫn bị whitelist ghi đè nên mọi add-on phải có key
+   riêng). CACHE_NAME tăng lên it-game-v1.125.
+   ============================================================ */
+/* v1.124 (V64): HỆ THỐNG CẢNH GIỚI & DANH HIỆU TU TIÊN IT (module mới
+   js/cultivation-rank.js — ADD-ONLY, nạp sau js/xianxia.js, trước
+   js/camera-zoom.js). Bảng 32 cảnh giới Luyện Khí → Tiên Vực khớp đúng khung Lv
+   người chơi đưa ra, suy ra từ S.level (engine dùng S.level chứ không phải S.lv).
+   Thẻ kính ngọc 86px treo sát dưới ô đồng hồ trong #minimap-box nên tự ẩn theo
+   Minimap ở Khu 5/6/7 và khi thu gọn khung (dấu –); vì cột phải đã kín nên thẻ
+   đẩy nút 🗺️ Khu vực xuống dưới bằng biến --cr-ap do JS đo 1 lần/0.5s.
+   Linh khí đọc đồng hồ game (gameMinutes): 06:00–17:59 ☀️ Nhật Dương +EXP% bọc
+   trong addXP(), 18:00–05:59 🌙 Nguyệt Âm +Coin% bọc trong addCoin(), % theo đại
+   cảnh giới (5→30%). Modal ✕/ESC đóng, có thanh tiến tu, nút bật/tắt chữ trên đầu
+   và 32 dòng chia 7 nhóm (đang đeo / Trang bị / 🔒 Đạt Lv.X); --shop-h < 430px
+   (iPhone 13 ngang 844×390) tự nén header qua class .cr-compact.
+   Danh hiệu vẽ trong wrapper drawNameTag('p') nên nằm TRONG transform WORLD: bám
+   camera cuộn + zoom miễn phí, ẩn khi modal mở. ĐỘT PHÁ CẢNH GIỚI / ĐẠI CẢNH GIỚI
+   dùng showBanner('violet') trễ 1s cho banner LEVEL UP của engine đọc trước, kèm
+   chord + chuông. Danh hiệu đeo lưu ở khoá phụ it_cultivation_title (+ .show) —
+   save chính network_city_it_support_rpg_v1 không thêm một byte nào. */
 /* v1.123 (V63): CỔNG TU TIÊN DỜI XUỐNG PHỐ NGOÀI + THANH ZOOM XUỐNG ĐÁY MÀN HÌNH.
    Khu 1 (WORLD) xoá hẳn Sơn Môn và vùng bấm [E] — trả quảng trường cho cây thông
    Noel + đồ trang trí mùa. IMG.xianxiaGate giờ vẽ ở STREET: thế giới x=1670, chân
@@ -149,7 +242,31 @@
    tự lướt về nhân vật khi bước đi, cụm nút HUD 🔍+/1.0×/🔍−/🎯 sang mép trái
    Minimap, thêm phím C. v1.109 (V51): thêm js/camera-zoom.js (phóng to/thu nhỏ)
    và sửa js/weather-noel.js (tắt bgm.mp3 khi bật tuyết Noel). */
-const CACHE_NAME = 'it-game-v1.123';
+/* v1.132 (V68): sửa lỗi KHÔNG CUỘN được trong modal. Bảng Cảnh Giới
+   js/cultivation-rank.js: .cr-list khai touch-action:pan-y + overscroll-
+   behavior:contain (html, body vốn mang touch-action:none nên ngón vuốt chết
+   từ gốc), giữ scrollTop qua nhịp innerHTML 500ms (trước đây bị nhảy về 0 liên
+   tục nên trông như không cuộn), z-index 125 để #mgt-alert (119) không đè tiêu
+   đề + ✕, cuộn bằng ArrowUp/Down/PageUp/PageDown. Tàng Bảo Các
+   js/xianxia-shop.js: cùng cách giữ scrollTop + pan-y cho .sp-list.xs-list
+   (#shop-modal đã ở 132 nên không hạ xuống 125). js/camera-zoom.js: czInModal()
+   chặn mọi preventDefault khi sự kiện nảy ra từ .modal. Tăng lên
+   it-game-v1.132. */
+/* v1.131 (V67-D2c): ải Ma Đạo Sĩ BSOD bỏ vạch màu "gợi ý" trên chú ngữ đúng —
+   trước đây ô sáng xanh theo chỉ số rune trùng bước nghi lễ nên người chơi nhìn
+   là biết đáp án, nay chỉ tô khi chú ngữ đó thực sự đã niệm (cờ done). Dải chữ
+   "Nghi lễ hồi sinh" vẽ trước nền đen nên bị phủ mờ, nay dời ra sau. Tăng lên
+   it-game-v1.131. */
+/* v1.133 (V68): Đồng Môn Phi Hành bay THƯỜNG TRỰC ở MỌI thời tiết — js/xianxia-
+   disciples.js bỏ điều kiện S.weather === 'xianxia', Khu 1 / Phố Ngoài / Khu 4
+   luôn có 3-4 đồng môn lượn trên mái nhà (dải y 75..210), riêng Khu 7 hoặc bật
+   ☯️ Linh Khí thì lên 6-8 con cả tầng cao lẫn tầng thấp; vào phòng nội thất
+   (OFFICE / NET_ROOM / HARDWARE_LAB) vẫn ẩn. Chiều cao nét 54-62px, cắt theo ảnh
+   thật cw = img.width / 4, pool hạt vệt kiếm khí hạ còn 100. Luận Đạo nay tặng
+   cố định +25 Tu Vi, +40 Coin (+20 Linh Lực Đan Điền nếu đã mở đan điền), buff
+   +15% trong 20 giây, hồi chiêu 25s/con, bán kính thoại 130px. Tăng lên
+   it-game-v1.133. */
+const CACHE_NAME = 'it-game-v1.133';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -176,6 +293,10 @@ const PRECACHE = [
   './js/hell.js',
   './js/xianxia.js',
   './js/mg-trends.js',
+  './js/cultivation-rank.js',
+  './js/xianxia-shop.js',
+  './js/xianxia-disciples.js',
+  './js/win-graveyard.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
   './js/widescreen.js',
@@ -317,6 +438,24 @@ const PRECACHE = [
   /* V62: SƠN MÔN TU TIÊN 1024x1024 (nét 782x858 @(122,90)) — cổng Khu 7 ở quảng
      trường Khu 1 VÀ ảnh đại diện thẻ KHU 7 trên Bản đồ Dịch chuyển nhanh. */
   './assets/img/baked/xianxia_gate.png?v=1',
+  /* V65: 5 PHÁP BẢO Tàng Bảo Các — sheet 560x108 (1 hàng x 5 cột ô 112x108, nét
+     cao 96 neo đáy dòng 104) do bakeCells trong tools/bake-hell.cjs xuất ra từ
+     xianxia_shop_items.png (WebP lossless 1376x768 nền trắng thuần). */
+  './assets/img/baked/xianxia_shop_items.png?v=1',
+  /* V66: 4 ĐỒNG MÔN PHI HÀNH — sheet 600x140 (1 hàng x 4 cột ô 150x140, nét cao
+     128 neo đáy dòng 134) do bakeCells cắt theo khe trắng trong
+     xianxia_disciples_fly.png (WebP lossy 1376x768 nền trắng thuần). */
+  './assets/img/baked/xianxia_disciples_fly.png?v=1',
+  /* V67: KHU 8 NGHĨA TRANG WIN DẠO — 2 ảnh WebP 1376x768 mang đuôi .png do
+     tools/bake-hell.cjs xuất ra:
+       win_graveyard_props.png  sheet 920x250, 1 hàng x 4 cột ô 230x250, nét cao
+                                240 neo đáy dòng 246 (bakeCells, dải cột KHÔNG đều
+                                0..420 | 421..716 | 717..1041 | 1042..1375 vì quầng
+                                USB chạm tế đàn, không còn cột trắng trọn vẹn nào)
+       win_graveyard_bg.png     nền đại lộ, KÍN nét (4 góc là trời đêm 23..71) nên
+                                chỉ đổi container sang PNG thật, không flood-fill */
+  './assets/img/baked/win_graveyard_props.png?v=1',
+  './assets/img/baked/win_graveyard_bg.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

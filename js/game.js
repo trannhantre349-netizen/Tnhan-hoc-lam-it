@@ -5293,7 +5293,11 @@ const WM_SHIP_LV = 4;   // mốc cấp để bay ra Mặt Trăng từ bản đ�
    rào chắn + nhựa trơn, đưa vào thumbnail thành dải xám vô nghĩa. Mặt Trăng lấy
    khu bãi đáp (vòm kính + ăng-ten + xe + mũi phi thuyền): đúng chất căn cứ và
    tránh các nhãn ải baked trên mặt ảnh. */
-const WM_RECT = { WORLD: [0, 0, 0, 0], STREET: [60, 0, 430, 200], LUNAR_BASE: [365, 288, 430, 200] };
+const WM_RECT = { WORLD: [0, 0, 0, 0], STREET: [60, 0, 430, 200], LUNAR_BASE: [365, 288, 430, 200],
+  /* Khung 248x116 (tỷ 2.14) → cắt dải y 176..556 của win_graveyard_bg.png: đúng
+     nơi ảnh rực nhất (dàn đèn CRT + hàng bia mộ + mép nhựa nứt), bỏ trời đêm và
+     mặt đường trơn ở đáy vốn xuống thành dải xám vô nghĩa. */
+  WIN_GRAVEYARD: [300, 176, 816, 380] };
 /* heaven.js nạp SAU game.js, nên mọi lời gọi xuyên script phải chờ đến lúc
    bản đồ mở (đã parse xong hết) và vẫn phải sống sót khi heaven.js lỗi. */
 const wmHvDone = () => (typeof hvDone === 'function' ? hvDone() : 0);
@@ -5362,7 +5366,14 @@ function wmSpots() {
        qua window.XIANXIA lúc mở bản đồ (bản đồ chỉ dựng khi bấm, parse xong rồi). */
     { id: 'XIANXIA', no: 'KHU 7', icon: '☯️', name: 'TÔNG MÔN TU TIÊN IT',
       sub: 'Đại lộ ngọc 2500px — lò luyện đan thuật toán, trận độ kiếp server, Tiểu Linh Hồ và bái kiến Chưởng Môn',
-      prog: '☯️ Cảnh giới: ' + wmXxRealm(), img: IMG.xianxiaGate, tint: '#10b981' }
+      prog: '☯️ Cảnh giới: ' + wmXxRealm(), img: IMG.xianxiaGate, tint: '#10b981' },
+    /* V67: KHU 8 luôn mở — nghĩa trang nằm ở CUỐI Phố Ngoài nên chỉ cần đi bộ tới
+       cổng. win-graveyard.js nạp SAU game.js nên số bí kíp đã giải phải đọc qua
+       window.WIN_GRAVEYARD lúc mở bản đồ (lúc đó file đã parse xong). */
+    { id: 'WIN_GRAVEYARD', no: 'KHU 8', icon: '🪦', name: 'NGHĨA TRANG WIN DẠO',
+      sub: 'Đại lộ nhựa nứt 2500px — bốn bí kíp Win Dạo thất truyền: ấn chú slmgr, trục xuất keygen, giải mã registry và nghi lễ BSOD',
+      prog: '🪦 ' + wmWgDone() + '/4 bí kíp' + (wmWgMage() ? ' · 🧙 Pháp Sư Hồi Sinh' : ''),
+      img: IMG.wgBg, tint: '#0284c7' }
   ];
 }
 /* V62: ảnh đại diện KHU 7 là SƠN MÔN trong suốt (không phải phong cảnh) nên
@@ -5393,6 +5404,22 @@ function wmXxRealm() {
     if (X && typeof X.realm === 'function') return X.realm();
   } catch (e) {}
   return 'Luyện Khí';
+}
+/* Khu 8: đọc tiến trình qua window.WIN_GRAVEYARD (nạp sau file này). Thiếu module
+   thì thẻ vẫn dựng được với 0/4 thay vì làm cả bản đồ ném ReferenceError. */
+function wmWgDone() {
+  try {
+    const W = window.WIN_GRAVEYARD;
+    if (W && typeof W.done === 'function') return W.done();
+    return ['wg_slmgr', 'wg_keygen', 'wg_reg', 'wg_bsod']
+      .filter(k => !!S.missionsDone[k]).length;
+  } catch (e) { return 0; }
+}
+function wmWgMage() {
+  try {
+    const W = window.WIN_GRAVEYARD;
+    return !!(W && (W.st ? W.st.mage : 0));
+  } catch (e) { return false; }
 }
 /* Chỉ Khu 3 có điều kiện; hai khu đầu luôn đi được. */
 function wmLock(spot) {
@@ -5623,6 +5650,25 @@ function wmToXianxia() {
   if (!X || typeof X.enter !== 'function') { showToast('☯️ Khu 7 chưa nạp xong — thử lại sau nhé.'); return; }
   X.enter();
 }
+/* Khu 8 cũng giấu quest-panel/dock-tr bằng inline style (nhưng GIỮ #minimap-box)
+   nên rời Nghĩa Trang bằng bản đồ phải trả HUD lại TRƯỚC khi khu khác đọc trạng
+   thái đó — cùng bài học wmLeaveXianxia: đổi cảnh tạm rồi gọi hudSync. */
+function wmLeaveWinGraveyard(id) {
+  if (S.scene !== 'WIN_GRAVEYARD' || id === 'WIN_GRAVEYARD') return;
+  try {
+    const W = window.WIN_GRAVEYARD;
+    if (W && typeof W.hudSync === 'function') {
+      const keep = S.scene; S.scene = '';
+      W.hudSync();
+      S.scene = keep;
+    }
+  } catch (e) {}
+}
+function wmToWinGraveyard() {
+  const W = window.WIN_GRAVEYARD;
+  if (!W || typeof W.enter !== 'function') { showToast('🪦 Khu 8 chưa nạp xong — thử lại sau nhé.'); return; }
+  W.enter();
+}
 /* Bấm thẻ trên bản đồ: kiểm điều kiện, đóng modal rồi đặt nhân vật vào khu.
    Lên Mặt Trăng đi qua luLaunch để còn xem đoạn phim phóng 2 giây. */
 function wmGo(id) {
@@ -5636,12 +5682,13 @@ function wmGo(id) {
     return;
   }
   closeWorldMap();
-  wmLeaveInpeace(); wmLeaveHell(id); wmLeaveXianxia(id);
+  wmLeaveInpeace(); wmLeaveHell(id); wmLeaveXianxia(id); wmLeaveWinGraveyard(id);
   if (id === 'LUNAR_BASE') { shipUnlock(); luLaunch(); return; }
   if (id === 'INPEACE') { wmToInpeace(); return; }
   if (id === 'HELL') { wmToHell(); return; }
   if (id === 'HEAVEN') { wmToHeaven(); return; }
   if (id === 'XIANXIA') { wmToXianxia(); return; }
+  if (id === 'WIN_GRAVEYARD') { wmToWinGraveyard(); return; }
   if (id === 'STREET') wmToStreet(); else wmToWorld();
 }
 

@@ -626,6 +626,45 @@
      window._camX nên camera-zoom.js kéo được nguyên dải, và vì nạp TRƯỚC
      widescreen.js, wrapper setTransform giãn kx của nó vẫn là lớp ngoài cùng. -->
 <script src="js/xianxia.js"></script>
+<!-- V64: CẢNH GIỚI TU TIÊN IT + BẢNG DANH HIỆU NGÀY/ĐÊM (js/cultivation-rank.js).
+     File ADD-ONLY: chỉ BỌC addXP/addCoin/drawNameTag và THÊM DOM (#cr-card là con
+     của #minimap-box nên Khu 5/6/7 ẩn Minimap là thẻ ẩn theo, #cr-modal dựng bằng
+     cssText + --shop-h như shopBox). Danh hiệu đeo lưu ở localStorage key riêng
+     'it_cultivation_title', không viết thêm byte nào vào save chính. Nạp SAU
+     xianxia.js (đọc S.level/gameMinutes đã có) và TRƯỚC widescreen.js. -->
+<script src="js/cultivation-rank.js"></script>
+<!-- V65: TÀNG BẢO CÁC TU TIÊN (js/xianxia-shop.js) — cửa hàng vật phẩm Tu Tiên,
+     thanh Đan Điền và cơ chế Ngự Kiếm Phi Hành. File ADD-ONLY: chỉ BỌC
+     renderShop/shopTab/switchShopTab/addXP/cafeSpd/update/updateBuffBar/
+     crCheckUp/drawChibi/XX_MG_JIE.tick và THÊM DOM (tab ☯️ trong #shop-modal, dải
+     🔮 Đan Điền gắn TRONG #cr-card nên tự theo chiều cao --cr-ap của V64, nút ⚔️
+     trong #app). Kho vật phẩm ở localStorage key riêng 'it_xianxia_shop_v1' — save
+     chính ghi lại theo whitelist nên không giồi khoá phụ vào đó được. Nạp SAU
+     cultivation-rank.js + xianxia.js (đọc crCheckUp, CR_RANKS, XX_MG_JIE) và TRƯỚC
+     camera-zoom.js để các wrapper drawChibi của cloud-vfx/weather-noel vẫn nằm
+     ngoài cùng, nhân vật bay đúng thứ tự xếp lớp. Icon 5 món cắt từ
+     assets/img/baked/xianxia_shop_items.png (1 hàng × 5 cột, xem bake-hell.cjs). -->
+<script src="js/xianxia-shop.js"></script>
+<!-- V66/V68: ĐỒNG MÔN TU TIÊN PHI HÀNH TRÊN KHÔNG (js/xianxia-disciples.js) — đàn
+     thực thể tự chủ theo kiến trúc bunnies.js: tự update trong wrapper update()
+     và tự vẽ trong wrapper drawSprite/render, KHÔNG sửa xianxia.js, heaven.js,
+     game.js hay weather-noel.js. Bay THƯỜNG TRỰC MỌI thời tiết: Khu 1, Phố Ngoài,
+     Khu 4 có 3-4 đồng môn riêng tầng cao (y 75..210, trên mái nhà), Khu 7 hoặc
+     bật ☯️ Linh Khí thì 6-8 con cả tầng cao lẫn tầng thấp; vào phòng nội thất là ẩn.
+     Đọc IMG.xianxiaDisciples (1 hàng × 4 cột, xem bake-hell.cjs), window._camX
+     cho hai map cuộn, S.p để tính 130px Luận Đạo, và cafeSpd để nhân buff
+     ☯️ Đồng Môn Hộ Pháp +15%. Nạp SAU xianxia-shop.js (đọc XS để biết Đan Điền
+     đã mở hay chưa) và TRƯỚC camera-zoom.js / widescreen.js. -->
+<script src="js/xianxia-disciples.js"></script>
+<!-- V67: KHU 8 — NGHĨA TRANG WIN DẠO (đại lộ cuối Phố Ngoài + 4 Bí Kíp Win Dạo
+     Thất Truyền). File ADD-ONLY theo khuôn js/hell.js + js/xianxia.js: bọc
+     drawSprite/update/render/doAction/cafeSpd/mgFrame/vsLogicalW/czScroller một
+     lần lúc parse, tự vẽ cổng CRT ở x≈2810 Phố Ngoài và dựng map 2500x600 cuộn
+     theo window._camX. Đọc IMG.wgProps + IMG.wgBg (xem tools/bake-hell.cjs),
+     S.missionsDone cho thưởng lần đầu, MGX/mg-art.js cho khung modal minigame.
+     Nạp TRƯỚC camera-zoom.js / widescreen.js để wrapper zoom của nó bọc lên
+     cảnh Khu 8 đúng thứ tự như với Khu 6 & Khu 7. -->
+<script src="js/win-graveyard.js"></script>
 <!-- V51+V52+V53: PHÓNG TO / THU NHỎ & KÉO CAMERA TỰ DO (soi nhân vật, soi map).
      File ADD-ONLY: ghi CSS transform lên #cv, tạo cụm nút HUD #cz-bar (🔍+ /
      1.0× / 🔍− / 🎯 ngay trái Minimap) và V53 đẩy phần kéo tràn khung phóng sang
