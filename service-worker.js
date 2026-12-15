@@ -337,7 +337,53 @@
    cột phải không bị thanh cuộn che. Toàn bộ modal đổi từ vàng amber sang jade/xanh
    thẫm theo cultivation-rank.js / xianxia-shop.js / companion-pets.js, tab ⚠️ CHỈ
    TRÍCH nền đỏ thay khối vàng chói. Tăng lên it-game-v1.140. */
-const CACHE_NAME = 'it-game-v1.140';
+/* v1.142 (V75): CẮT CẢNH CHUYỂN KHU BỐN LỚP — module mới js/area-transition.js.
+   2,0 giây phim mỗi lần đi giữa 7 khu lớn (WORLD · STREET · HEAVEN · INPEACE ·
+   HELL · XIANXIA · WIN_GRAVEYARD): lớp 1 ảnh phong cảnh vẽ COVER không méo + zoom
+   tiến 1.00→1.08 và lướt ngược hướng bay, lớp 2 vignette + vệt tốc độ + hạt theo
+   chất từng khu (mã nhị phân / tàn lửa / kiếm khí / cánh hoa / ma hoả), lớp 3
+   linh bảo bay chéo kèm đuôi khí phản lực, lớp 4 banner tên khu. Phát hiện bằng
+   theo dõi S.scene trong update() vì có ~12 chỗ ghi S.scene ở 8 file khác nhau —
+   bọc hết là trái luật ADD-ONLY. Vẽ 100% lên #cv theo không gian BACKING, không
+   dựng .modal (đúng bài học V33 Khu 5: .modal làm engine bỏ nguyên khung update
+   và syncHUD tắt cụm phím cảm ứng). Ảnh nền nguồn 2720x1530 lossless WebP
+   4,3-4,9MB/ảnh nên bake xuống 1600x900 lossy q82 (~1,2MB cho cả 7 ảnh) và hai
+   sheet phương tiện nền trắng phải bake thành PNG alpha thật (Chrome file:///
+   cấm đọc pixel nên không key lúc chạy được): node tools/bake-trans.cjs.
+   Tăng lên it-game-v1.142. */
+/* v1.143 (V76): BẢNG CẢNH GIỚI ĐỔI SANG TÔNG NGỌC BÍCH – VÀNG KIM + CUỘN DỄ KÉO
+   (js/cultivation-rank.js). Modal #cr-modal: nền #06181b→#0b2529, viền kép vàng kim
+   (1,5px #d4af37 + inset 1px rgba(251,191,36,.25)) thay nền xanh lá sáng và viền ngọc
+   2px chói; header ngọc lục bảo chuyển 3 điểm #092c2e→#0f3d3e, tiêu đề #fbbf24, ✕ thành
+   ô vuông bo góc viền vàng. Thẻ .cr-row nền rgba(8,28,32,.9) viền rgba(20,184,166,.22),
+   dòng hiện tại nổi kim #fbbf24 trên ánh vàng rgba(251,191,36,.12), bậc khoá dịu ở
+   .36; nút [Trang bị] ngọc bích trầm viền vàng kim, "ĐANG ĐEO" giờ là chip .cr-eq.worn
+   cùng tông. Thẻ #cr-card dưới Minimap khớp #071c20 + viền #d4af37; dải ĐAN ĐIỀN và
+   nút VẬN CÔNG thật ra là con của thẻ (CSS ở xianxia-shop.js) nên đổi sang vàng kim
+   ấm bằng quy tắc #cr-card .xs-* có đặc tính cao hơn, không phải sửa file kia.
+   Thanh cuộn .cr-list 12px vàng kim (rãnh rgba(6,24,27,.85), thumb
+   #eab308→#ca8a04 viền #06181b, hover #fbbf24) thay thanh trắng mặc định ~15px khó bấm;
+   Không khai scrollbar-width/scrollbar-color: vừa khai là Chrome chuyển sang bộ vẽ
+   chuẩn và BỎ HẾT mọi quy tắc ::-webkit-scrollbar (đo thật 12 → 15px, mất gradient
+   lẫn khe tối quanh thumb).
+   kéo-thả chuột trái với ngưỡng 5px để không nuốt click nút [Trang bị], ngón tay vẫn
+   pan-y của trình duyệt (mà bắt cả chuột lẫn ngón thì cuộn double tốc độ); danh sách dựng lại mỗi
+   500ms nên mọi bước kéo phải tra lại node .cr-list từ vỏ modal. Mở bảng tự cuộn êm
+   280ms canh GIỮA dòng cảnh giới hiện tại, nhân tiện sửa hai lỗi khiến việc tự canh
+   chưa bao giờ chạy: crOpen đặt display:flex SAU crRenderModal nên mọi số đo layout
+   còn = 0, và offsetTop của .cr-row đo theo offsetParent là vỏ modal chứ không phải
+   danh sách (thừa đúng chiều cao header + khối tiến tu ~456px).
+   Tăng lên it-game-v1.143. */
+/* v1.144 (V77): BẢNG KPI CUỘN THEO THANH VÀNG KIM 12px GIỐNG BẢNG CẢNH GIỚI
+   (js/kpi-badges.js). .kb-list bỏ scrollbar-width:thin + scrollbar-color — hai khai
+   báo tiêu chuẩn đó khiến Chrome vứt bỏ toàn bộ quy tắc ::-webkit-scrollbar* nên
+   thanh "ngọc 8px" chưa bao giờ hiện ra, người dùng thấy đúng thanh chuẩn 10px.
+   Giờ giữ mỗi webkit: width 12px, rãnh rgba(6,24,27,.85) viền vàng mờ, thumb
+   gradient #eab308→#ca8a04 bo 7px viền #06181b + background-clip:padding-box,
+   hover/active #fbbf24→#d4af37, corner trong suốt. padding-right 12px của .kb-row vẫn
+   giữ vì Chrome trừ rãnh 12px vào layout, chữ cột phải không bị cắt.
+   Tăng lên it-game-v1.144. */
+const CACHE_NAME = 'it-game-v1.144';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -382,6 +428,9 @@ const PRECACHE = [
   './js/cloud-vfx.js',
   './js/widescreen.js',
   './js/weather-noel.js',
+  /* V75: CẮT CẢNH CHUYỂN KHU — nạp SAU weather-noel.js đúng theo index.html để
+     wrapper render() đứng ngoài cùng (phim phải đè tuyết/mây/zoom). */
+  './js/area-transition.js',
   // --- icon PWA ---
   './assets/img/icon-192.png',
   './assets/img/icon-512.png',
@@ -552,6 +601,24 @@ const PRECACHE = [
      bakeFlat(4 biên + feather 2px, pocketMin=0 vì vỏ bạc kín trong thân bot là nét
      vẽ thật). Nét vẽ bbox 727x616 @[142,177] → emergency-bot.js cắt theo EB_INK. */
   './assets/img/baked/emergency_bot.png?v=1',
+  /* V75: 7 ẢNH NỀN + 2 SHEET LINH BẢO CHO CẮT CẢNH CHUYỂN KHU (js/area-transition.js).
+     Nguồn artist gửi ở assets/img/ là WebP lossless 2720x1530 đổi đuôi .png, nền
+     đặc không alpha — game KHÔNG nạp chúng (32MB cho 7 ảnh, ~117MB bitmap giải mã).
+     Bake một lần: node tools/bake-trans.cjs
+       -> baked/bg_trans_khuN_*.png  1600x900 WebP lossy q82, 135-226KB/ảnh
+       -> baked/trans_mounts_1.png   2048x512 = 4 ô 512 (ô-tô · moto · xe ngựa · thuyền)
+       -> baked/trans_mounts_2.png   1536x512 = 3 ô 512 (khoan · phi kiếm · xe cứu thương)
+     Nạp LAZY qua transImg() của assets.js (mỗi key một request, đúng khu đang tới),
+     nhưng vẫn PRECACHE để chơi offline không bị cắt cảnh trơn tuột. */
+  './assets/img/baked/bg_trans_khu1_world.png?v=1',
+  './assets/img/baked/bg_trans_khu2_street.png?v=1',
+  './assets/img/baked/bg_trans_khu4_heaven.png?v=1',
+  './assets/img/baked/bg_trans_khu5_zen.png?v=1',
+  './assets/img/baked/bg_trans_khu6_hell.png?v=1',
+  './assets/img/baked/bg_trans_khu7_xianxia.png?v=1',
+  './assets/img/baked/bg_trans_khu8_graveyard.png?v=1',
+  './assets/img/baked/trans_mounts_1.png?v=1',
+  './assets/img/baked/trans_mounts_2.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

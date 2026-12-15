@@ -309,16 +309,20 @@ function kbCss() {
     'box-shadow:0 4px 14px rgba(220,38,38,.28)}',
     /* Khuôn cuộn đã kiểm chứng ở .cr-list: #app scale nên cấm vh/vw, chỉ con
        của vỏ flex mới cuộn, pan-y + overscroll:contain để không kéo #app.
-       thumb ngọc 8px: hẹp hơn mặc định để không ăn vào chữ cột phải. */
+       VÀNG KIM 12px: TUYỆT ĐỐI không khai scrollbar-width/scrollbar-color — vừa
+       khai là Chrome chuyển sang bộ vẽ chuẩn rồi BỎ HẾT mọi quy tắc
+       ::-webkit-scrollbar* của phần tử đó (đo thật: webkit 12px -> rãnh 12,
+       thêm scrollbar-color -> 15, thêm scrollbar-width:thin -> 10). */
     '.kb-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;',
-    '-webkit-overflow-scrolling:touch;pointer-events:auto;padding:4px 10px 12px;scrollbar-width:thin;',
-    'scrollbar-color:rgba(16,185,129,.55) rgba(5,20,24,.55)}',
-    '.kb-list::-webkit-scrollbar{width:8px}',
-    '.kb-list::-webkit-scrollbar-track{background:rgba(5,20,24,.55);border-radius:4px}',
-    '.kb-list::-webkit-scrollbar-thumb{background:rgba(16,185,129,.55);border-radius:4px}',
-    '.kb-list::-webkit-scrollbar-thumb:hover{background:rgba(52,211,153,.8)}',
-    /* padding-right 12px (trái 8) + border-box: thanh cuộn nổi đè ~9px mép phải
-       nên nhãn thưởng "+300 Coin · +150 EXP" sát viền sẽ bị che mất ký tự cuối. */
+    '-webkit-overflow-scrolling:touch;pointer-events:auto;padding:4px 10px 12px}',
+    '.kb-list::-webkit-scrollbar{width:12px}',
+    '.kb-list::-webkit-scrollbar-track{background:rgba(6,24,27,.85);border-radius:6px;border:1px solid rgba(212,175,55,.16)}',
+    '.kb-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#eab308,#ca8a04);border-radius:7px;border:2px solid #06181b;background-clip:padding-box;min-height:34px}',
+    '.kb-list::-webkit-scrollbar-thumb:hover,.kb-list::-webkit-scrollbar-thumb:active{background:linear-gradient(180deg,#fbbf24,#d4af37)}',
+    '.kb-list::-webkit-scrollbar-corner{background:transparent}',
+    /* padding-right 12px (trái 8): Chrome vẽ thanh 12px CHIẾM CHỖ trong layout nên
+       nhãn thưởng "+300 Coin · +150 EXP" không bị che, nhưng khoảng đệm này giữ cho
+       chữ không dính sát mép rãnh vàng. */
     '.kb-row{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;margin-bottom:4px;',
     'border-radius:10px;box-sizing:border-box;border:1.5px solid rgba(16,185,129,.22);',
     'background:rgba(11,35,40,.9);user-select:none;-webkit-user-select:none}',

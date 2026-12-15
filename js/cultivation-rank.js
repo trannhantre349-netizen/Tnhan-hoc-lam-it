@@ -1,6 +1,8 @@
 /* ============================================================
    v1.124 (V64) — js/cultivation-rank.js
    CẢNH GIỚI TU TIÊN IT + BẢNG DANH HIỆU GẮN CHU KỲ NGÀY/ĐÊM.
+   V76: bảng màu đổi đồng loạt sang Ngọc Bích – Vàng Kim cho cả modal lẫn thẻ Minimap,
+   thanh cuộn vàng kim 12px, kéo-thả bằng chuột trái và tự canh giữa dòng hiện tại.
 
    Module ĐỘC LẬP, ADD-ONLY: nạp sau js/xianxia.js và trước js/camera-zoom.js.
    Không sửa một dòng nào của engine — chỉ BỌC addXP/addCoin/drawNameTag và
@@ -131,73 +133,118 @@ function crCss() {
     /* --- Thẻ cảnh giới: con của #minimap-box, treo sát dưới ô đồng hồ ---
        left:4px + width:74px = đúng bề ngang khung "❄️ Ngày … · HH:MM" (.mm-weather
        offsetLeft 4, offsetWidth 74) để hai ô liền thành một cột. */
+    /* V76 — TÔNG NGỌC BÍCH – VÀNG KIM: #d4af37 viền kim, #fbbf24 chữ nhấn,
+       #14b8a6 ngọc trầm. Bỏ hẳn nền đen xám lệch tông + xanh lá neon chói cũ. */
     '#cr-card{position:absolute;top:calc(100% + 2px);left:4px;width:74px;box-sizing:border-box;' +
     'padding:4px 5px 5px;border-radius:12px;cursor:pointer;text-align:center;line-height:1.15;' +
-    'background:linear-gradient(165deg,rgba(8,44,38,.90),rgba(10,30,34,.82) 55%,rgba(38,28,12,.80));' +
-    'border:1.5px solid rgba(226,190,90,.62);color:#eafff5;' +
-    'box-shadow:0 6px 18px rgba(4,26,22,.45),inset 0 1px 0 rgba(255,255,255,.14),0 0 12px rgba(64,220,170,.18);' +
+    'background:linear-gradient(165deg,#071c20 0%,#0a262b 58%,#082024 100%);' +
+    'border:1.5px solid rgba(212,175,55,.82);color:#e6f7f2;' +
+    'box-shadow:0 6px 18px rgba(1,12,14,.6),inset 0 0 0 1px rgba(251,191,36,.16),0 0 12px rgba(20,184,166,.16);' +
     'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:14;' +
     'font-family:inherit;user-select:none;}' +
-    '#cr-card:hover{border-color:rgba(255,214,120,.95);box-shadow:0 8px 22px rgba(4,26,22,.5),0 0 16px rgba(94,234,190,.3);}' +
+    '#cr-card:hover{border-color:#fbbf24;box-shadow:0 8px 22px rgba(1,12,14,.66),0 0 16px rgba(251,191,36,.28);}' +
     '.cr-rl{font-size:9px;font-weight:900;color:#7ef0c2;text-shadow:0 1px 2px rgba(0,20,14,.9);letter-spacing:.1px;}' +
-    '.cr-tt{font-size:7.5px;font-weight:800;color:#ffe08a;margin-top:1px;text-shadow:0 1px 2px rgba(30,18,0,.9);}' +
+    '.cr-tt{font-size:7.5px;font-weight:800;color:#ffe08a;margin-top:1px;text-shadow:0 1px 2px rgba(30,18,0,.9);overflow-wrap:anywhere;}' +
     '.cr-sp{font-size:7.5px;font-weight:900;margin-top:2px;border-radius:99px;padding:1px 3px;}' +
     '.cr-sp.day{color:#4a2c04;background:linear-gradient(90deg,rgba(255,214,102,.95),rgba(255,242,180,.85));}' +
     '.cr-sp.night{color:#e6f0ff;background:linear-gradient(90deg,rgba(84,110,220,.92),rgba(140,170,255,.8));}' +
-    '.cr-op{font-size:7px;font-weight:800;color:#bfeedd;margin-top:3px;opacity:.9;}' +
+    '.cr-op{font-size:7px;font-weight:900;color:#9fd8c8;margin-top:3px;border-radius:99px;padding:1px 2px;' +
+    'border:1px dashed rgba(212,175,55,.45);background:rgba(20,184,166,.10);}' +
+    /* Dải ĐAN ĐIỀN + nút VẬN CÔNG của js/xianxia-shop.js là con CỦA #cr-card nên
+       đổi tông ngay tại đây: quy tắc #cr-card + lớp thắng .xs-yc/.xs-qi của bạn ấy
+       về đặc tính, khỏi phải sửa qua file khác. */
+    '#cr-card .xs-qi{border-top:1px dashed rgba(212,175,55,.3);}' +
+    '#cr-card .xs-qi-lb{color:#9fd8c8;}' +
+    '#cr-card .xs-qi-bar{background:rgba(3,14,16,.8);border:1px solid rgba(212,175,55,.34);}' +
+    '#cr-card .xs-qi-fill{background:linear-gradient(90deg,#0f766e,#14b8a6,#fbbf24);' +
+    'box-shadow:0 0 8px rgba(251,191,36,.4);}' +
+    '#cr-card .xs-yc{color:#ffe9b0;background:linear-gradient(180deg,rgba(251,191,36,.18),rgba(9,44,46,.6));' +
+    'border:1px solid #d4af37;}' +
+    '#cr-card .xs-yc.rdy{color:#3b2a06;background:linear-gradient(180deg,#fcd34d,#e0a52a);' +
+    'border:1px solid #d4af37;box-shadow:0 0 10px rgba(251,191,36,.4);}' +
     '/* Thu gọn khung (dấu –): thẻ cảnh giới biến mất theo bản đồ, đúng tinh thần "ẩn khi ẩn Minimap". */' +
     '#minimap-box.folded #cr-card{display:none!important;}' +
     /* --- Nút 🗺️ Khu vực nằm ngay dưới khung: đẩy xuống đúng bề cao thẻ (biến do JS đo) --- */
     '#app.cr-on #ap-open-btn{top:var(--cr-ap,220px)!important;}' +
 
-    /* --- Modal bảng cảnh giới --- */
-    '#cr-modal{background:linear-gradient(170deg,#07231f,#0a1a24 60%,#1a1508);' +
-    'border-color:#e2be5a!important;box-shadow:0 26px 70px rgba(2,20,16,.66),0 0 0 2px rgba(64,220,170,.35);' +
-    'color:#eafff5;}' +
-    '#cr-modal .m-head{background:linear-gradient(180deg,#128f6d,#0a5a49);border-bottom:2px solid #e2be5a;' +
-    'text-shadow:0 1px 2px rgba(0,30,20,.7);font-size:12px;}' +
-    '.cr-top{padding:8px 12px 9px;flex-shrink:0;border-bottom:1.5px dashed rgba(226,190,90,.35);' +
-    'background:rgba(255,255,255,.04);}' +
+    /* --- Modal bảng cảnh giới — cùng tông Ngọc Bích – Vàng Kim với thẻ ---
+       Viền kép: 1,5px vàng kim cổ điển BÊN NGOÀI + 1px vàng mờ BÊN TRONG nhờ
+       inset shadow, thay cho viền 2px ngọc chói và nền xanh lá sáng cũ. --- */
+    '#cr-modal{background:linear-gradient(180deg,#06181b 0%,#0b2529 100%);' +
+    'border:1.5px solid #d4af37!important;box-shadow:inset 0 0 0 1px rgba(251,191,36,.25),0 12px 36px rgba(0,0,0,.75);' +
+    'color:#e6f7f2;}' +
+    '#cr-modal .m-head{background:linear-gradient(90deg,#092c2e,#0f3d3e,#092c2e);' +
+    'border-bottom:1.5px solid rgba(212,175,55,.72);color:#fbbf24;' +
+    'text-shadow:0 1px 2px rgba(1,14,16,.75);font-size:12px;}' +
+    '#cr-modal .m-close{width:20px;height:20px;padding:0;border-radius:7px;display:flex;' +
+    'align-items:center;justify-content:center;border:1.5px solid #d4af37;background:rgba(6,24,27,.5);' +
+    'color:#fbbf24;font-size:10px;font-weight:900;}' +
+    '#cr-modal .m-close:hover{background:rgba(251,191,36,.2);border-color:#fbbf24;color:#fff6dd;}' +
+    '.cr-top{padding:8px 12px 9px;flex-shrink:0;border-bottom:1.5px dashed rgba(212,175,55,.34);' +
+    'background:rgba(9,44,46,.42);}' +
     '.cr-top .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
-    '.cr-now{font-size:12.5px;font-weight:900;color:#7ef0c2;text-shadow:0 0 10px rgba(64,220,170,.35);}' +
-    '.cr-lv{font-size:10px;font-weight:900;color:#0a1a12;background:#ffe08a;border-radius:99px;padding:1px 8px;}' +
+    '.cr-now{font-size:12.5px;font-weight:900;color:#7ef0c2;text-shadow:0 0 10px rgba(20,184,166,.4);}' +
+    '.cr-lv{font-size:10px;font-weight:900;color:#0a1a12;background:#ffe08a;border:1px solid #d4af37;border-radius:99px;padding:1px 8px;}' +
     '.cr-sub{font-size:9.5px;font-weight:800;color:#ffe08a;margin-top:3px;}' +
-    '.cr-bar{height:9px;background:rgba(2,16,12,.75);border:1px solid rgba(226,190,90,.4);' +
+    '.cr-bar{height:9px;background:rgba(3,14,16,.8);border:1px solid rgba(212,175,55,.4);' +
     'border-radius:99px;overflow:hidden;margin-top:5px;}' +
-    '.cr-fill{height:100%;background:linear-gradient(90deg,#22c98d,#7ef0c2,#ffe08a);' +
-    'box-shadow:0 0 10px rgba(126,240,194,.6);transition:width .25s;}' +
-    '.cr-bar-txt{font-size:8.5px;font-weight:800;color:#bfeedd;margin-top:2px;display:flex;justify-content:space-between;}' +
+    '.cr-fill{height:100%;background:linear-gradient(90deg,#0f766e,#14b8a6,#fbbf24);' +
+    'box-shadow:0 0 10px rgba(251,191,36,.45);transition:width .25s;}' +
+    '.cr-bar-txt{font-size:8.5px;font-weight:800;color:#9fd8c8;margin-top:2px;display:flex;justify-content:space-between;}' +
     '.cr-spirit{margin-top:5px;border-radius:10px;padding:4px 8px;font-size:9.5px;font-weight:900;}' +
-    '.cr-spirit.day{color:#4a2c04;background:linear-gradient(90deg,#ffd666,#fff2b4);}' +
-    '.cr-spirit.night{color:#eaf2ff;background:linear-gradient(90deg,#5470dc,#8caaff);}' +
+    '.cr-spirit.day{color:#4a2c04;border:1px solid rgba(212,175,55,.62);background:linear-gradient(90deg,#ffd666,#fff2b4);}' +
+    '.cr-spirit.night{color:#eaf2ff;border:1px solid rgba(148,180,255,.4);background:linear-gradient(90deg,#5470dc,#8caaff);}' +
     '.cr-tgl{margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}' +
-    '.cr-btn{border:1.5px solid rgba(226,190,90,.6);background:rgba(255,224,138,.14);color:#ffe08a;' +
+    '.cr-btn{border:1.5px solid rgba(212,175,55,.62);background:rgba(20,184,166,.14);color:#ffe08a;' +
     'border-radius:10px;padding:4px 10px;font-size:9.5px;font-weight:900;cursor:pointer;font-family:inherit;}' +
-    '.cr-btn:hover{background:rgba(255,224,138,.28);}' +
-    '.cr-btn.on{background:linear-gradient(180deg,#22c98d,#0f8f66);color:#04140f;border-color:#7ef0c2;}' +
+    '.cr-btn:hover{background:rgba(20,184,166,.26);border-color:#fbbf24;}' +
+    '.cr-btn.on{background:linear-gradient(180deg,#14b8a6,#0c5f57);color:#04140f;border-color:#fbbf24;}' +
     /* html, body mang touch-action:none (css/style.css:326) nên con đường cuộn
        PHẢI tự khai pan-y thì trình duyệt mới cho vuốt ngón ở trong bảng.
-       overscroll-behavior:contain để cuộn hết danh sách không kéo theo #app. */
+       overscroll-behavior:contain để cuộn hết danh sách không kéo theo #app.
+       cursor:grab + user-select:none là của kiểu KÉO-THẢ (crDragBind): kéo không
+       được bôi đen dòng chữ. pan-y đã chặn trình duyệt tự kéo #app. */
     '.cr-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;' +
     'touch-action:pan-y;-webkit-overflow-scrolling:touch;pointer-events:auto;' +
-    'padding:6px 10px 12px;scrollbar-width:thin;}' +
+    /* KHÔNG khai scrollbar-width / scrollbar-color: vừa khai là Chrome chuyển sang
+       bộ vẽ chuẩn và BỎ HẾT quy tắc ::-webkit-scrollbar dưới đó (đo thật: bề rộng
+       nhảy 12 -> 15px, mất gradient lẫn khe tối quanh thumb). */
+    'padding:6px 10px 12px;cursor:grab;user-select:none;-webkit-user-select:none;}' +
+    /* Thanh cuộn 12px vàng kim: mặc định ~15px trắng bóng của Chrome vừa khó bấm
+       vừa chói trên nền ngọc. border 2px + background-clip:padding-box tạo khe tối
+       quanh con trượt (không dùng outline vì outline không bo theo radius). */
+    '.cr-list::-webkit-scrollbar{width:12px}' +
+    '.cr-list::-webkit-scrollbar-track{background:rgba(6,24,27,.85);border-radius:6px;' +
+    'border:1px solid rgba(212,175,55,.16)}' +
+    '.cr-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#eab308,#ca8a04);border-radius:7px;' +
+    'border:2px solid #06181b;background-clip:padding-box;min-height:34px;}' +
+    '.cr-list::-webkit-scrollbar-thumb:hover,.cr-list::-webkit-scrollbar-thumb:active' +
+    '{background:linear-gradient(180deg,#fbbf24,#d4af37)}' +
+    '.cr-list::-webkit-scrollbar-corner{background:transparent}' +
+    '#cr-modal.cr-dragging,#cr-modal.cr-dragging .cr-list{cursor:grabbing}' +
     '.cr-grp{font-size:10px;font-weight:900;color:#7ef0c2;margin:8px 0 4px;padding:3px 8px;' +
-    'border-left:3px solid #e2be5a;background:rgba(126,240,194,.08);border-radius:0 8px 8px 0;}' +
+    'border-left:3px solid #d4af37;background:rgba(20,184,166,.1);border-radius:0 8px 8px 0;}' +
     '.cr-row{display:flex;align-items:center;gap:7px;padding:4px 7px;border-radius:10px;margin-bottom:3px;' +
-    'border:1.5px solid rgba(126,240,194,.18);background:rgba(255,255,255,.035);}' +
-    '.cr-row.unl{border-color:rgba(226,190,90,.45);background:linear-gradient(90deg,rgba(34,201,141,.13),rgba(255,224,138,.10));}' +
-    '.cr-row.cur{border-color:#7ef0c2;box-shadow:0 0 12px rgba(126,240,194,.45);background:linear-gradient(90deg,rgba(34,201,141,.28),rgba(255,224,138,.16));}' +
-    '.cr-row.lk{opacity:.42;}' +
+    'border:1.5px solid rgba(20,184,166,.22);background:rgba(8,28,32,.9);}' +
+    '.cr-row.unl{border-color:rgba(20,184,166,.45);background:linear-gradient(90deg,rgba(20,184,166,.14),rgba(251,191,36,.07));}' +
+    '.cr-row.cur{border-color:#fbbf24;background:rgba(251,191,36,.12);' +
+    'box-shadow:0 0 14px rgba(251,191,36,.22),inset 0 0 0 1px rgba(251,191,36,.18);}' +
+    '.cr-row.lk{opacity:.36;}' +
     '.cr-ic{font-size:14px;width:18px;text-align:center;flex-shrink:0;}' +
     '.cr-info{flex:1;min-width:0;}' +
-    '.cr-info b{display:block;font-size:10px;font-weight:900;color:#eafff5;}' +
+    '.cr-info b{display:block;font-size:10px;font-weight:900;color:#e6f7f2;}' +
     '.cr-info s{display:block;text-decoration:none;font-size:8.5px;font-weight:800;color:#ffe08a;}' +
-    '.cr-row.lk .cr-info b{color:#9fb8b0;}' +
-    '.cr-tagr{font-size:8px;font-weight:900;color:#bfeedd;white-space:nowrap;flex-shrink:0;}' +
-    '.cr-eq{border:1.5px solid #7ef0c2;background:linear-gradient(180deg,#22c98d,#0f8f66);color:#04140f;' +
-    'border-radius:9px;padding:3px 9px;font-size:9px;font-weight:900;cursor:pointer;font-family:inherit;flex-shrink:0;}' +
-    '.cr-eq.worn{background:#123a30;color:#7ef0c2;border-color:rgba(126,240,194,.5);}' +
-    '.cr-hint{font-size:8.5px;font-weight:800;color:#8fd8bd;margin:2px 2px 6px;}' +
+    '.cr-row.lk .cr-info b{color:#8fb0ab;}' +
+    '.cr-row.lk .cr-info s{color:#8aa39e;}' +
+    '.cr-tagr{font-size:8px;font-weight:900;color:#fbbf24;white-space:nowrap;flex-shrink:0;}' +
+    /* Nút Trang bị: ngọc bích TRẦM + viền vàng kim, không còn khối xanh neon chói. */
+    '.cr-eq{border:1.5px solid #d4af37;background:linear-gradient(180deg,rgba(20,184,166,.42),rgba(9,44,46,.92));' +
+    'color:#ffeab0;border-radius:9px;padding:3px 9px;font-size:9px;font-weight:900;cursor:pointer;' +
+    'font-family:inherit;flex-shrink:0;text-shadow:0 1px 1px rgba(2,20,16,.6);}' +
+    '.cr-eq:hover{background:linear-gradient(180deg,rgba(45,212,191,.6),rgba(13,64,66,.95));border-color:#fbbf24;}' +
+    '.cr-eq.worn{background:rgba(251,191,36,.14);color:#fbbf24;border-color:#d4af37;cursor:default;' +
+    'text-shadow:none;}' +
+    '.cr-hint{font-size:8.5px;font-weight:800;color:#8fb8b3;margin:2px 2px 6px;}' +
     /* --- Khung ngang nhỏ (iPhone 13 ngang 844×390): --shop-h chỉ ~320px nội vi,
        header chiếm 70% bảng nên nén lại để .cr-list trông thấy nhiều dòng. --- */
     '#cr-modal.cr-compact .cr-top{padding:5px 9px 6px;}' +
@@ -208,7 +255,10 @@ function crCss() {
     '#cr-modal.cr-compact .cr-tgl{margin-top:4px;}' +
     '#cr-modal.cr-compact .cr-hint{display:none;}' +
     '#cr-modal.cr-compact .cr-grp{margin:5px 0 3px;padding:2px 7px;font-size:9.5px;}' +
-    '#cr-modal.cr-compact .cr-row{padding:3px 6px;margin-bottom:2px;}'
+    '#cr-modal.cr-compact .cr-row{padding:3px 6px;margin-bottom:2px;}' +
+    /* Màn ngang/dọc trên điện thoại scale #app xuống ~0.66 → ô ✕ 20px nội vi chỉ còn
+       ~13px trên màn, dưới ngưỡng bấm thoải mái. Nén bảng thì phóng nút lên. */
+    '#cr-modal.cr-compact .m-close{width:26px;height:26px;font-size:12px;}'
   ].join('\n');
   document.head.appendChild(s);
 }
@@ -257,6 +307,86 @@ function crRenderCard() {
 
 /* ---------- 6. MODAL BẢNG CẢNH GIỚI ---------- */
 const CR_MODAL_ID = 'cr-modal';
+
+/* ---------- 6a. KÉO THẢ CUỘN + TỰ CANH DÒNG HIỆN TẠI ----------
+   CR_DRAG.on = đang kéo; endT = lúc nhả tay (hàng rào nuốt click); armed = mới
+   bấm xuống trong danh sách, chờ vượt ngưỡng 5px. Danh sách bị crRenderModal()
+   dựng lại mỗi 500ms nên KHÔNG được giữ node .cr-list: mọi bước phải tra lại từ
+   vỏ modal, node cũ đã chết thì ghi scrollTop vào đó là vô hiệu.
+   Chỉ bắt chuột trái: ngón tay đã có pan-y của trình duyệt, tự kéo thêm là đôi
+   tốc độ khiến danh sách giật. */
+const CR_DRAG = { armed: false, on: false, pid: -1, y0: 0, top0: 0, k: 1, endT: -1e9 };
+const CR_WARP = { raf: 0 };
+function crListLive() {
+  const m = document.getElementById(CR_MODAL_ID);
+  return (m && m.style.display === 'flex') ? m.querySelector('.cr-list') : null;
+}
+/* #app mang transform:scale() của fitApp() → clientY là pixel MÀN, còn scrollTop là
+   pixel NỘI VI. Chia cho hệ số này (bề rộng đã scale / bề rộng layout) thì kéo
+   100px chuột trên màn scale 2x chỉ cuộn 50px, khớp cảm giác "dính tay". */
+function crScale(l) {
+  try {
+    const w = l.getBoundingClientRect().width, o = l.offsetWidth;
+    return (o > 0 && w > 0) ? w / o : 1;
+  } catch (e) { return 1; }
+}
+function crDragBind(m) {
+  m.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    const l = e.target && e.target.closest ? e.target.closest('.cr-list') : null;
+    if (!l) return;
+    /* Bấm trúng rãnh cuộn thì nhường trình duyệt kéo thumb, không can thiệp.
+       Bề ngang rãnh quy ra pixel MÀN cũng bằng đúng tỉ lệ scale của #app. */
+    const r = l.getBoundingClientRect(), gutter = (r.width / (l.offsetWidth || 1)) * (l.offsetWidth - l.clientWidth);
+    if (gutter > 0 && e.clientX > r.right - gutter - 1) return;
+    CR_DRAG.armed = true; CR_DRAG.on = false; CR_DRAG.pid = e.pointerId;
+    CR_DRAG.y0 = e.clientY; CR_DRAG.top0 = l.scrollTop; CR_DRAG.k = crScale(l);
+    cancelAnimationFrame(CR_WARP.raf); CR_WARP.raf = 0;   /* người chơi tự kéo thì thôi tự canh */
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!CR_DRAG.armed || e.pointerId !== CR_DRAG.pid) return;
+    const raw = e.clientY - CR_DRAG.y0;
+    if (!CR_DRAG.on) {
+      /* Dưới 5px coi như cú bấm vào nút [Trang bị] / ✕, chưa được chiếm chuột. */
+      if (Math.abs(raw) < 5) return;
+      CR_DRAG.on = true;
+      m.classList.add('cr-dragging');
+      try { m.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    const l = crListLive();
+    if (!l) { CR_DRAG.armed = false; return; }
+    l.scrollTop = CR_DRAG.top0 - raw / (CR_DRAG.k || 1);
+  });
+  const off = function (e) {
+    if (!CR_DRAG.armed || (e && e.pointerId !== CR_DRAG.pid)) return;
+    CR_DRAG.armed = false;
+    if (CR_DRAG.on) { CR_DRAG.on = false; CR_DRAG.endT = performance.now(); m.classList.remove('cr-dragging'); }
+  };
+  window.addEventListener('pointerup', off);
+  window.addEventListener('pointercancel', off);
+  window.addEventListener('blur', off);
+  /* Con lăn: camera-zoom đã chặn bằng czInModal, ở đây chỉ cần huỷ thế kéo dở. */
+  m.addEventListener('wheel', function () { cancelAnimationFrame(CR_WARP.raf); CR_WARP.raf = 0; }, { passive: true });
+}
+/* Cuộn êm (~280ms) đưa dòng cảnh giới hiện tại vào CHÍNH GIỮA khung nhìn.
+   offsetTop của .cr-row tính theo offsetParent = #cr-modal (vỏ mang position:absolute,
+   bản thân .cr-list không position) nên PHẢI trừ bớt offsetTop của danh sách, nếu
+   không con số bị phình thêm đúng chiều cao header + khối tiến tu (~456px). */
+function crCenter(l, cur) {
+  if (!l || !cur) return;
+  const y = cur.offsetTop - l.offsetTop;
+  const to = Math.max(0, Math.min(l.scrollHeight - l.clientHeight, y - (l.clientHeight - cur.offsetHeight) / 2));
+  const from = l.scrollTop, d = to - from, t0 = performance.now();
+  cancelAnimationFrame(CR_WARP.raf);
+  if (Math.abs(d) < 6 || typeof requestAnimationFrame !== 'function') { l.scrollTop = to; return; }
+  CR_WARP.raf = requestAnimationFrame(function step() {
+    const live = crListLive();
+    if (!live || CR_DRAG.armed) { CR_WARP.raf = 0; return; }
+    const k = Math.min(1, (performance.now() - t0) / 280);
+    live.scrollTop = from + d * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+    CR_WARP.raf = k < 1 ? requestAnimationFrame(step) : 0;
+  });
+}
 function crModal() {
   let m = document.getElementById(CR_MODAL_ID);
   if (m) return m;
@@ -271,6 +401,9 @@ function crModal() {
     'transform:translate(-50%,-50%);width:92%;max-width:560px;z-index:125;' +
     'max-height:var(--shop-h,520px);overflow:hidden;box-sizing:border-box;';
   m.addEventListener('click', e => {
+    /* Vừa kéo thả xong mà ngón/chuột nhả đúng trên nút [Trang bị] thì KHÔNG được
+       equip — click luôn fire sau pointerup nên lấy mốc thời gian làm hàng rào. */
+    if (CR_DRAG.on || performance.now() - CR_DRAG.endT < 260) { try { e.preventDefault(); } catch (x) {} return; }
     const b = e.target && e.target.closest ? e.target.closest('[data-cr]') : null;
     if (!b) return;
     const a = b.getAttribute('data-cr');
@@ -286,6 +419,7 @@ function crModal() {
       if (e.target && e.target.closest && e.target.closest('.cr-list')) e.stopPropagation();
     }, { passive: true });
   });
+  crDragBind(m);
   document.getElementById('app').appendChild(m);
   return m;
 }
@@ -295,7 +429,7 @@ function crRowHtml(i) {
   const right = i === cur
     ? '<span class="cr-tagr">📍 CẢNH GIỚI HIỆN TẠI</span>'
     : unlocked
-      ? (worn ? '<span class="cr-tagr">✔ ĐANG ĐEO</span>'
+      ? (worn ? '<span class="cr-eq worn">✔ Đang đeo</span>'
         : '<button class="cr-eq" data-cr="eq" data-i="' + i + '">🎖️ Trang bị</button>')
       : '<span class="cr-tagr">🔒 Đạt Lv.' + r.lv + ' mở khóa</span>';
   return '<div class="' + cls + '"><span class="cr-ic">' + r.ic + '</span>' +
@@ -342,25 +476,31 @@ function crRenderModal() {
   const app = document.getElementById('app');
   const shopH = app ? (parseFloat(getComputedStyle(app).getPropertyValue('--shop-h')) || 520) : 520;
   m.classList.toggle('cr-compact', shopH < 430);
-  /* Cuộn tới dòng hiện tại NGAY LẦN MỞ ĐẦU (keep < 0); các nhịp vẽ lại sau thì
-     trả về đúng chỗ cũ, không giật lên đầu bảng. */
+  /* Cuộn tới dòng hiện tại NGAY LẦN MỞ ĐẦU (keep < 0) — êm và canh GIỮA khung;
+     các nhịp vẽ lại sau thì trả về đúng chỗ cũ, không giật lên đầu bảng. */
   const l = m.querySelector('.cr-list'), cur = m.querySelector('.cr-row.cur');
   if (l) {
     if (keep >= 0) l.scrollTop = keep;
-    else if (cur) l.scrollTop = Math.max(0, cur.offsetTop - l.clientHeight * 0.35);
+    else crCenter(l, cur);
   }
 }
 function crOpen() {
   crCss();
   const m = crModal();
+  CR_DRAG.armed = false; CR_DRAG.on = false; m.classList.remove('cr-dragging');
   m.innerHTML = '';        // xoá dấu vết lần mở trước để nhịp render này tự cuộn về dòng hiện tại
-  crRenderModal();
+  /* PHẢI hiện bảng TRƯỚC khi dựng nội dung: crCenter cần clientHeight/offsetTop thật,
+     mà display:none thì mọi số đo layout = 0 → đích canh giữa tính ra 0, bảng luôn
+     mở ở dòng đầu tiên (Luyện Khí Tầng 1) thay vì cảnh giới hiện tại. */
   m.style.display = 'flex';
+  crRenderModal();
   if (typeof beep === 'function') beep(760, 'triangle', .1, .035);
 }
 function crClose() {
   const m = document.getElementById(CR_MODAL_ID);
-  if (m) m.style.display = 'none';
+  if (m) { m.style.display = 'none'; m.classList.remove('cr-dragging'); }
+  CR_DRAG.armed = false; CR_DRAG.on = false;
+  cancelAnimationFrame(CR_WARP.raf); CR_WARP.raf = 0;
   if (typeof releaseFocus === 'function') { try { releaseFocus(); } catch (e) {} }
 }
 /* Bàn phím: engine.js đã preventDefault ArrowUp/ArrowDown trong KEY_BLOCK nên
@@ -375,6 +515,7 @@ window.addEventListener('keydown', function (e) {
   const down = c === 'ArrowDown' || c === 'PageDown';
   if (!down && c !== 'ArrowUp' && c !== 'PageUp') return;
   e.preventDefault(); e.stopPropagation();
+  cancelAnimationFrame(CR_WARP.raf); CR_WARP.raf = 0;
   l.scrollTop += (down ? 1 : -1) *
     (c === 'ArrowUp' || c === 'ArrowDown' ? 52 : Math.max(80, l.clientHeight - 60));
 });
@@ -493,5 +634,7 @@ window.CULTIVATION = {
   rankIdx: crRankIdx, rank: crRank, realm: crRealm,
   title: crTitle, setTitle: crSetTitle, equip: crEquip,
   isDay: crIsDay, hour: crHour, bonus: crBonus, bonusPct: crBonusPct, spirit: crSpiritLine,
-  open: crOpen, close: crClose, tick: crTick, showOn: crShowOn, showSet: crShowSet
+  open: crOpen, close: crClose, tick: crTick, showOn: crShowOn, showSet: crShowSet,
+  /* Kéo thả + tự canh giữa: CR_DRAG.on = đang kéo, crListLive() = node đang sống. */
+  drag: CR_DRAG, list: crListLive, center: crCenter
 };

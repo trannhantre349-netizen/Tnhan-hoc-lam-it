@@ -738,6 +738,12 @@
      setTransform(vsKx()) — wrapper render() của widescreen không save/restore
      nên nếu đứng ngoài thì lớp tuyết của V50 sẽ vẽ ở tỉ lệ 1, lệch mép phải. -->
 <script src="js/weather-noel.js"></script>
+<!-- V75: CẮT CẢNH CHUYỂN KHU (7 ảnh phong cảnh + linh bảo bay chéo). File
+     ADD-ONLY: chỉ bọc update/render/doAction để bắt mọi lối đổi cảnh mà không
+     phải sửa ~12 chỗ ghi S.scene trong 8 file khác. Nạp CUỐI CÙNG trong cụm
+     module để wrapper render() đứng ngoài cùng — phim phải đè lên tuyết, mây,
+     zoom và mọi lớp vẽ khác. -->
+<script src="js/area-transition.js"></script>
 <script>
 /* ============================================================
    PWA — đăng ký Service Worker + nút "Cài đặt ứng dụng" + chặn reload

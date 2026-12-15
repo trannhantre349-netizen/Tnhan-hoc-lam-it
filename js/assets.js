@@ -258,10 +258,30 @@ const ASSETS = {
      cắt ô vì chỉ có 1 con). Nét thật 727x616 @142,177: bi cầu đỏ-vàng, còi
      báo động, mắt cyan, kẹp biên bản + tên lửa mini. Phần trắng còn lại là
      giáp bạc trên thân — nét vẽ, không phải nền kẹt. */
-  emergencyBot: 'assets/img/baked/emergency_bot.png?v=1'
+  emergencyBot: 'assets/img/baked/emergency_bot.png?v=1',
+  /* V75: CẮT CẢNH CHUYỂN KHU. Nguồn artist gửi nằm ở assets/img/ với tên
+     bg_trans_khuN_*.png + transition_mounts_N.png — tất cả là WebP lossless đổi
+     đuôi .png, 2720x1530, KHÔNG có kênh alpha (nền trắng đặc). Game KHÔNG nạp
+     bản nguồn:
+         node tools/bake-trans.cjs
+       -> baked/bg_trans_khuN_*.png  1600x900 WebP lossy q82 (~150-230KB/ảnh)
+       -> baked/trans_mounts_N.png   lưới ô 512x512, PNG alpha thật
+     Vì sao phải bake nền: 7 ảnh nguồn = 32MB trong PRECACHE và ~117MB bitmap
+     giải mã thường trú — mobile Chrome ném khỏi cache rồi giải mã lại đúng lúc
+     phát phim, tức khớp chỗ cần 60fps nhất. Vì sao phải bake xe: Chrome mở
+     game bằng file:/// cấm đọc pixel ảnh cùng đĩa nên không key nền lúc chạy. */
+  bgTransKhu1: 'assets/img/baked/bg_trans_khu1_world.png?v=1',
+  bgTransKhu2: 'assets/img/baked/bg_trans_khu2_street.png?v=1',
+  bgTransKhu4: 'assets/img/baked/bg_trans_khu4_heaven.png?v=1',
+  bgTransKhu5: 'assets/img/baked/bg_trans_khu5_zen.png?v=1',
+  bgTransKhu6: 'assets/img/baked/bg_trans_khu6_hell.png?v=1',
+  bgTransKhu7: 'assets/img/baked/bg_trans_khu7_xianxia.png?v=1',
+  bgTransKhu8: 'assets/img/baked/bg_trans_khu8_graveyard.png?v=1',
+  transMounts1: 'assets/img/baked/trans_mounts_1.png?v=1',
+  transMounts2: 'assets/img/baked/trans_mounts_2.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null, wgStations12: null, tuLinhPets: null, emergencyBot: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null, wgStations12: null, tuLinhPets: null, emergencyBot: null, bgTransKhu1: null, bgTransKhu2: null, bgTransKhu4: null, bgTransKhu5: null, bgTransKhu6: null, bgTransKhu7: null, bgTransKhu8: null, transMounts1: null, transMounts2: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -408,6 +428,21 @@ function loadOne(src) {
     im.onerror = () => { console.warn('[assets] không nạp được ' + src + ' — chạy bản vẽ vector.'); res(null); };
     im.src = src;
   });
+}
+
+/* V75: NẠP LAZY ảnh cắt cảnh — transImg('bgTransKhu5') trả ảnh nếu đã có, không
+   thì phát một lượt tải (mỗi key tối đa MỘT request) và trả null. Lý do không
+   cho vào jobs: 9 ảnh ~1,2MB chỉ dùng lúc BẤM CỔNG, đưa vào jobs là chậm màn boot
+   và giữ ~40MB bitmap suốt buổi chơi; cũng không tải hết một lượt vì điện thoại
+   yếu sẽ khựng ngay khung hình đầu của cắt cảnh. area-transition.js gọi lại mỗi
+   khung cho tới khi ảnh về nên lần xem sau có đủ bốn lớp. */
+const TRANS_LOADING = {};
+function transImg(key) {
+  if (IMG[key]) return IMG[key];
+  if (!ASSETS[key] || TRANS_LOADING[key]) return null;
+  TRANS_LOADING[key] = 1;
+  loadOne(ASSETS[key]).then(im => { IMG[key] = im; });
+  return null;
 }
 
 (function preloadAssets() {
