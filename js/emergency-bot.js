@@ -39,7 +39,7 @@ const EB_REPORT = [
 
 const EB = {
   last: 0, alertSet: 0, deadline: 0, handled: true, asked: false,
-  popup: 0, cost: 0, fly: -1, tgt: null, mode: 'auto', rescue: 0, txt: ''
+  popup: 0, cost: 0, fly: -1, tgt: null, mode: 'auto', rescue: 0, txt: '', logged: false
 };
 
 function ebLoad() {
@@ -54,6 +54,17 @@ ebLoad();
 
 /* cost = 250 + min(300, level*15): Lv.1 → 265, Lv.20+ → 550 Coin. */
 function ebCost() { return 250 + Math.min(300, (S.level || 1) * 15); }
+
+/* Đẩy số liệu sự cố sang biểu đồ 7 ngày của bảng KPI (kpiLog ở kpi-badges.js).
+   EB.logged chặn ghi trùng trong cùng một chu kỳ 🚨: người chơi bấm vào ải rồi
+   thì bot không còn gì để báo, và ngược lại. ms = dải 🚨 đã bật bao lâu thì có
+   người xử — EB.alertSet là performance.now() của LÚC dải bật nên hiệu số đúng. */
+function ebKpiLog(kind, now) {
+  if (EB.logged) return;
+  EB.logged = true;
+  if (typeof kpiLog !== 'function') return;
+  try { kpiLog(kind, EB.alertSet > 0 ? Math.max(0, Math.round(now - EB.alertSet)) : 0); } catch (e) {}
+}
 
 /* ---------- CSS + DOM ---------- */
 function ebCss() {
@@ -247,6 +258,9 @@ function ebResolve() {
   if (typeof syncHUD === 'function') syncHUD();
   EB.tgt = ebTargets(); EB.fly = 0;
   EB.rescue++; ebSave();
+  /* PHẢI đo TRƯỚC ebCloseAlert(): hàm đó đổi EB.alertSet sang chu kỳ KẾ TIẾP
+     (tương lai) nên hiệu số sẽ âm và mất luôn mốc thời gian của vụ này. */
+  ebKpiLog('bot', performance.now());
   ebCloseAlert();
   if (typeof kpiPraise === 'function') { try { kpiPraise('rescue'); } catch (e) {} }
   if (typeof sfxPlay === 'function') sfxPlay('coin');
@@ -382,13 +396,14 @@ function ebWatch(now) {
        bot cũng chưa lên tiếng → sự cố quá hạn, phạt ngay. */
     const missed = EB.alertSet > 0 && !EB.handled && !EB.asked && EB.popup <= 0 && EB.fly < 0;
     EB.alertSet = a; EB.deadline = a + EB_ALERT_MS;
-    EB.handled = false; EB.asked = false;
+    EB.handled = false; EB.asked = false; EB.logged = false;
     if (missed) ebExpiry();
   }
   if (!EB.deadline || EB.fly >= 0) return;
   /* Người chơi tự bấm dải 🚨 bước vào ải = đã có người xử lý → rút đề xuất,
      KỂ CẢ khi popup đang mở (không được phạt người đang chiến đấu trong ải). */
   if (window.mgtDbg && window.mgtDbg.mg && window.mgtDbg.mg()) {
+    if (now >= EB.alertSet) ebKpiLog('self', now);
     EB.handled = true;
     if (EB.asked || EB.popup > 0) { ebHidePopup(); EB.asked = false; }
     return;
@@ -462,5 +477,5 @@ if (typeof confirmResetGame === 'function' && !window.__ebResetHook) {
 window.EMERGENCY_BOT = {
   st: EB, cost: ebCost, tick: ebTick, ask: ebAsk, accept: ebAccept, refuse: ebRefuse,
   resolve: ebResolve, penalty: ebPenalty, report: ebOpenReport, expiry: ebExpiry,
-  closeAlert: ebCloseAlert, hidePopup: ebHidePopup, hideReport: ebHideReport
+  closeAlert: ebCloseAlert, hidePopup: ebHidePopup, hideReport: ebHideReport, log: ebKpiLog
 };

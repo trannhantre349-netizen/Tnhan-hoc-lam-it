@@ -690,6 +690,24 @@
      widescreen.js để wrapper setTransform của hai file đó còn là lớp ngoài cùng. -->
 <script src="js/emergency-bot.js"></script>
 <script src="js/kpi-badges.js"></script>
+<!-- V73: SAO LƯU TOÀN BỘ TIẾN TRÌNH (js/save-backup.js). Cặp 📤/📥 trong Túi đồ
+     (game.js:906) chỉ xuất đúng SAVE_KEY nên sang máy mới mất hết huy hiệu 🏅, bot
+     🤖, linh thú 🐾, vật phẩm 🧪 — mấy thứ đó nằm ở key localStorage RIÊNG vì
+     saveData() liệt kê thủ công field và bị ghi lại lúc game.js còn đang parse.
+     File này quét CẢ localStorage, thêm 3 nút vào #settings-menu, giữ 2 bản tự lưu
+     ngay trước mỗi lần đè, tự save mỗi 60 giây, và bịt nốt lỗ "Chơi lại từ đầu"
+     không xoá được save (unload listener gắn bằng tham chiếu gốc nên gỡ không khớp).
+     ADD-ONLY: chỉ bọc render/mgFrame/confirmResetGame. Nạp SAU kpi-badges.js và
+     TRƯỚC camera-zoom.js / widescreen.js như mọi module cùng nhóm. -->
+<script src="js/save-backup.js"></script>
+<!-- V73: MẸO DẪN ĐƯỜNG LẦN ĐẦU cho cụm nút HUD (js/hud-tips.js). Bong bóng bám
+     RAY CHUNG #hud-rail giới thiệu 🐾 🤖 🏅 💾, mỗi mẹo đúng MỘT LẦN trong đời
+     (key riêng it_hud_tips_v1), tối đa 2 mẹo/phiên, tự tắt 9s, ESC/bấm nút là tắt.
+     Neo bằng rect thật của #app qua DOMMatrix (.a cho x, .d cho y — fitApp đặt
+     sx≠sy) nên không lệch dù cửa sổ dọc/ngang; bám theo nút cũng đồng nghĩa cụm
+     Khu 5 Zen / Khu 6/7/8 dọn HUD thì mẹo tự biến mất theo. ADD-ONLY: chỉ bọc
+     render(). Nạp SAU save-backup.js vì mẹo 💾 cần nút #sb-export do file đó tạo. -->
+<script src="js/hud-tips.js"></script>
 <!-- V51+V52+V53: PHÓNG TO / THU NHỎ & KÉO CAMERA TỰ DO (soi nhân vật, soi map).
      File ADD-ONLY: ghi CSS transform lên #cv, tạo cụm nút HUD #cz-bar (🔍+ /
      1.0× / 🔍− / 🎯 ngay trái Minimap) và V53 đẩy phần kéo tràn khung phóng sang

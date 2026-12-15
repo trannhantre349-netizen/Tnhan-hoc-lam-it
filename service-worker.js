@@ -314,7 +314,30 @@
    tụt dòng dưới khi hết chỗ, và ray ẩn theo đúng #dock-tr nên Khu 5 Zen lẫn
    Khu 6/7/8 dọn HUD không còn để lộ nút trôi. Hết cảnh 🐾 đè nút Cài đặt.
    Tăng lên it-game-v1.138. */
-const CACHE_NAME = 'it-game-v1.138';
+/* v1.139 (V73): SAO LƯU TOÀN BỘ + BIỂU ĐỒ 7 NGÀY + MẸO LẦN ĐẦU.
+   js/save-backup.js — 3 nút mới trong #settings-menu: 💾 xuất CẢ localStorage ra
+   file (saveData() chỉ có tiến trình chính nên 🏅 huy hiệu, 🤖 bot, 🐾 linh thú,
+   🧪 vật phẩm đều rơi), 📥 khôi phục có xác nhận, + 2 BẢN TỰ LƯU ghi ngay trước
+   mỗi lần đè/reset để hoàn tác, + vòng tự save 60 giây (bằng dt tích luỹ), + bịt
+   lỗ "Chơi lại từ đầu" không xoá được save (unload listener gắn bằng tham chiếu
+   gốc nên removeEventListener không khớp). js/kpi-badges.js — DIỄN BIẾN 7 NGÀY đầu
+   bảng: mỗi cột đếm 🤖 bot cứu / 🧑 tự vào ải / 🧹 án đã chuộc / ⚠️ án còn treo +
+   tốc độ phản ứng TB; emergency-bot đẩy số liệu sang qua kpiLog(). js/hud-tips.js —
+   bong bóng mẹo bám #hud-rail giới thiệu 🐾🤖🏅💾 đúng MỘT LẦN, neo bằng DOMMatrix
+   .a/.d vì fitApp đặt sx≠sy. Tăng lên it-game-v1.139. */
+/* v1.140 (V74): BẢNG KPI hết tự nhảy cuộn + ĐỒNG BỘ TÔNG NGỌC BÍCH.
+   js/kpi-badges.js — lỗi kéo .kb-list xuống đáy rồi thả (hay chỉ chờ vài giây) là
+   thanh cuộn nhảy về 0: kbTick() vẽ lại mỗi ≥500ms bằng m.innerHTML nên node danh
+   sách bị vứt kèm scrollTop. Sửa bằng CHỮ KÝ dữ liệu kbSig() (không đổi → không
+   vẽ) + luôn lưu/đặt lại savedScroll quanh mọi lần vẽ thật; con đếm giây của debuff
+   giờ cập nhật TẠI CHỖ (kbLiveChip) thay vì kéo cả bảng redraw mỗi giây; điều khiển
+   data-kb chỉ ăn click khi pointerdown và click cùng rơi trên nó (bảng này không có
+   backdrop nên đây là bản tương đương, kéo thanh cuộn thả hờ ra ngoài thành vô hiệu);
+   .kb-row thêm padding-right:12px + border-box và scrollbar ngọc 8px để chữ thưởng
+   cột phải không bị thanh cuộn che. Toàn bộ modal đổi từ vàng amber sang jade/xanh
+   thẫm theo cultivation-rank.js / xianxia-shop.js / companion-pets.js, tab ⚠️ CHỈ
+   TRÍCH nền đỏ thay khối vàng chói. Tăng lên it-game-v1.140. */
+const CACHE_NAME = 'it-game-v1.140';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -350,6 +373,11 @@ const PRECACHE = [
      và TRƯỚC camera-zoom.js đúng thứ tự index.html. */
   './js/emergency-bot.js',
   './js/kpi-badges.js',
+  /* V73: SAO LƯU TOÀN BỘ + MẸO DẪN ĐƯỜNG — vẫn nạp SAU kpi-badges.js và TRƯỚC
+     camera-zoom.js, đúng thứ tự index.html (hud-tips cần nút #sb-export mà
+     save-backup tạo lúc render). */
+  './js/save-backup.js',
+  './js/hud-tips.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
   './js/widescreen.js',

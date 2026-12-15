@@ -7,6 +7,10 @@
              bật debuff ⚠️ Bị Sếp Phê Bình (-10% thưởng trong 60 giây) và có
              nút 🧹 chuộc lỗi bằng 200 Coin hoặc hoàn thành 1 nhiệm vụ.
    Xếp hạng IT = điểm Khen (thưởng) − điểm Trích (án chưa chuộc).
+   V73: đầu bảng có BIỂU ĐỒ 7 NGÀY — mỗi cột đếm 🤖 bot cứu / 🧑 bạn tự vào ải /
+   🧹 án đã chuộc / ⚠️ án còn treo và tính tốc độ phản ứng trung bình. Số liệu
+   bot/self do js/emergency-bot.js đẩy qua kpiLog(), án phạt ĐẾM thẳng từ
+   st.blame (mỗi án đã mang sẵn t/red) nên không cần backfill.
 
    Module ĐỘC LẬP, ADD-ONLY, nạp sau js/emergency-bot.js:
      • KHÔNG sửa mg-trends / xianxia / win-graveyard / game.js. Án phạt được
@@ -19,6 +23,24 @@
        cultivation-rank / companion-pets / win-graveyard nên nhân đè lên hết.
    Lưu trữ: localStorage key riêng 'it_kpi_badges_v1' — file save chính không
    chứa các key lạ này nên applySave() không bao giờ xoá.
+
+   V74 — hai lỗi người chơi báo:
+     1) Kéo .kb-list xuống đáy, thả ra (hoặc chỉ ngồi chờ vài giây) là thanh cuộn
+        TỰ NHẢY về đầu. Căn nguyên: kbTick() gọi kbRender() vô điều kiện mỗi
+        ≥500ms lúc bảng mở, mà kbRender() gán m.innerHTML = … → trình duyệt HUỶ
+        node .kb-list cũ (kèm scrollTop) rồi dựng node mới ở 0. Fix = KHÔNG vẽ lại
+        khi dữ liệu không đổi (chữ ký kbSig) + luôn lưu/đặt lại scrollTop quanh
+        mọi lần vẽ thật. Oan nhất là chip ⚠️ đếm ngược giây: nó đổi số mỗi giây nên
+        từng kéo cả bảng vẽ lại mỗi giây — giờ số giây cập nhật TẠI CHỖ
+        (kbLiveChip), chỉ vẽ lại đúng 1 lần khi debuff thật sự hết hạn.
+     2) Modal vàng amber lệch hẳn tông Ngọc Bích của Khu 7 Tu Tiên → đổi toàn bộ
+        sang jade/xanh thẫm theo cultivation-rank.js / xianxia-shop.js /
+        companion-pets.js, tab ⚠️ CHỈ TRÍCH nền đỏ (thay khối vàng chói cũ).
+   Bảng này KHÔNG có nền tối (backdrop) riêng — .modal trong css/style.css là hộp
+   tự giữa, engine.js closeAll() chỉ đóng bằng ESC. Nên "kéo thanh cuộn trượt tay
+   ra ngoài rồi thả" không hề đóng bảng; thứ nó làm là bấm nhầm ĐIỀU KHIỂN. Fix:
+   một data-kb chỉ ăn click khi pointerdown và pointerup CÙNG rơi trên đúng điều
+   khiển đó (KB.down), thả hờ ra ngoài = không có gì xảy ra.
    ============================================================ */
 
 const KB_KEY = 'it_kpi_badges_v1';
@@ -71,10 +93,10 @@ function kbCountDone() {
   try { for (const k in (typeof S !== 'undefined' && S ? S.missionsDone : {})) if (S.missionsDone[k]) n++; } catch (e) { return 0; }
   return n;
 }
-const KB = { st: null, tab: 0, acc: 0, miss: 0, done: 0, dot: false };
+const KB = { st: null, tab: 0, acc: 0, miss: 0, done: 0, dot: false, sig: '', down: null };
 
 function kbNum(n) { return (n | 0).toLocaleString('vi-VN'); }
-function kbDefault() { return { unl: {}, blame: [], resc: 0, earn: 0, praise: 0, deb: 0, want: 0, seen: 0 }; }
+function kbDefault() { return { unl: {}, blame: [], hist: [], resc: 0, earn: 0, praise: 0, deb: 0, want: 0, seen: 0 }; }
 function kbLoad() {
   try { return Object.assign(kbDefault(), JSON.parse(localStorage.getItem(KB_KEY) || '{}')); }
   catch (e) { return kbDefault(); }
@@ -98,6 +120,86 @@ function kbPassive() {
   let p = 0;
   for (const b of KB_BADGES) if (KB.st.unl[b.id]) p += b.pct;
   return Math.min(KB_PASS_CAP, p);
+}
+
+/* ---------- 7 NGÀY: SỰ CỐ & TỐC ĐỘ PHẢN ỨNG ----------
+   Chỉ bot/self cần GHI (không có chỗ nào khác giữ); án phạt và chuộc lỗi ĐẾM NGAY
+   từ st.blame vì mỗi án đã mang sẵn mốc t/red — khỏi backfill, khỏi lệch đếm. */
+const KB_HIST_DAYS = 7, KB_HIST_KEEP = 16;
+const KB_DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+function kbDayKey(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function kbBucket(day, create) {
+  const h = Array.isArray(KB.st.hist) ? KB.st.hist : (KB.st.hist = []);
+  for (let i = 0; i < h.length; i++) if (h[i] && h[i].day === day) return h[i];
+  if (!create) return null;
+  const e = { day: day, bot: 0, self: 0, ms: 0, msn: 0 };
+  h.push(e);
+  if (h.length > KB_HIST_KEEP) {
+    h.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
+    h.splice(0, h.length - KB_HIST_KEEP);
+  }
+  return e;
+}
+/* emergency-bot.js gọi qua tên toàn cục (bên đó có typeof guard). */
+function kbLogIn(kind, ms) {
+  const e = kbBucket(kbDayKey(Date.now()), true);
+  if (!e) return;
+  if (kind === 'bot') e.bot++;
+  else if (kind === 'self') {
+    e.self++;
+    if (ms > 0 && ms < 120000) { e.ms += Math.round(ms); e.msn++; }
+  }
+  kbSave();
+}
+function kpiLog(kind, ms) { try { kbLogIn(kind, ms); } catch (e) {} }
+function kbSeries() {
+  const out = [], t0 = new Date();
+  t0.setHours(0, 0, 0, 0);
+  const bl = KB.st.blame || [];
+  const todayK = kbDayKey(Date.now());
+  for (let i = KB_HIST_DAYS - 1; i >= 0; i--) {
+    const d = new Date(t0.getTime() - i * 86400000);
+    const k = kbDayKey(d.getTime());
+    let bad = 0, red = 0;
+    for (let j = 0; j < bl.length; j++) {
+      const e = bl[j];
+      if (!e || !e.t || kbDayKey(e.t) !== k) continue;
+      if (e.red) red++; else bad++;
+    }
+    const h = kbBucket(k, false) || {};
+    out.push({ k: k, dw: KB_DOW[d.getDay()], dm: d.getDate(), today: k === todayK,
+      bot: h.bot | 0, self: h.self | 0, ms: h.ms | 0, msn: h.msn | 0, bad: bad, red: red });
+  }
+  return out;
+}
+function kbChart() {
+  const s = kbSeries();
+  let max = 1, sum = 0, n = 0, ev = 0, open = 0;
+  for (let i = 0; i < s.length; i++) {
+    const d = s[i];
+    max = Math.max(max, d.bot + d.self + d.bad + d.red);
+    sum += d.ms; n += d.msn;
+    ev += d.bot + d.self + d.bad + d.red; open += d.bad;
+  }
+  const avg = n ? (sum / n / 1000) : 0;
+  const seg = function (v, c) { return v > 0 ? '<i class="' + c + '" style="height:' + Math.max(9, Math.round(v / max * 100)) + '%"></i>' : ''; };
+  const cols = s.map(function (d) {
+    const tip = 'Thứ ' + d.dw + ' ' + d.dm + '/' + (parseInt(d.k.slice(5, 7), 10) || new Date().getMonth() + 1) +
+      ' · 🤖 bot ' + d.bot + ' · 🧑 bạn ' + d.self + ' · 🧹 chuộc ' + d.red + ' · ⚠️ án ' + d.bad +
+      (d.msn ? ' · phản ứng TB ' + (d.ms / d.msn / 1000).toFixed(1) + 's' : '');
+    return '<div class="kb-col' + (d.today ? ' today' : '') + '" title="' + tip.replace(/"/g, '') + '">' +
+      '<div class="kb-stack">' + seg(d.bot, 'b') + seg(d.self, 's') + seg(d.red, 'r') + seg(d.bad, 'a') + '</div>' +
+      '<em>' + d.dm + '</em></div>';
+  }).join('');
+  const cap = ev === 0
+    ? 'chưa có dữ liệu — biểu đồ đầy dần sau mỗi dải 🚨 trên Phố Ngoài'
+    : '🚨 ' + ev + ' lượt · ⚠️ còn ' + open + ' án · ⚡ bạn phản ứng TB <b>' + (avg ? avg.toFixed(1) + 's' : 'chưa tự xử lần nào') + '</b>';
+  return '<div class="kb-chart"><div class="kb-ch-t"><span>DIỄN BIẾN 7 NGÀY</span><span>' + cap + '</span></div>' +
+    '<div class="kb-cols">' + cols + '</div>' +
+    '<div class="kb-lgd">🤖 bot cứu &nbsp;·&nbsp; 🧑 bạn tự vào ải &nbsp;·&nbsp; 🧹 án đã chuộc &nbsp;·&nbsp; ⚠️ án còn treo</div></div>';
 }
 
 /* ---------- NHẬN THƯỞNG / GHI ÁN ---------- */
@@ -175,47 +277,87 @@ function kbCss() {
     '#kb-btn.dot::after{display:block}',
     '#kb-modal{display:none;flex-direction:column;position:absolute;top:50%;left:50%;',
     'transform:translate(-50%,-50%);width:92%;max-width:560px;z-index:127;overflow:hidden;',
-    'max-height:var(--shop-h,520px);box-sizing:border-box;background:linear-gradient(165deg,#12131f,#07080f);',
-    'border:2px solid rgba(226,190,90,.75);border-radius:16px;color:#e8e6f5;',
-    'font:12.5px "Segoe UI",sans-serif;box-shadow:0 24px 64px #000c,0 0 0 3px rgba(226,190,90,.12)}',
-    '#kb-modal .m-head{background:linear-gradient(180deg,#2a2415,#171208);border-bottom:2px solid rgba(226,190,90,.5);',
-    'color:#ffe08a;font-size:11.5px;letter-spacing:.4px;padding:9px 13px}',
-    '.kb-top{padding:8px 12px 6px;flex-shrink:0}',
+    /* Tông Ngọc Bích – Xanh Thẫm, cùng bảng màu cultivation-rank.js / xianxia-shop.js
+       / companion-pets.js. Viền 1.5px + bóng sâu thay cho viền vàng 2px chói. */
+    'max-height:var(--shop-h,520px);box-sizing:border-box;background:linear-gradient(180deg,#071c20 0%,#0b262c 100%);',
+    'border:1.5px solid rgba(16,185,129,.45);border-radius:16px;color:#e6f7f2;',
+    'font:12.5px "Segoe UI",sans-serif;box-shadow:0 26px 68px rgba(1,10,14,.86),0 0 0 3px rgba(16,185,129,.1)}',
+    '#kb-modal .m-head{background:rgba(13,42,48,.85);border-bottom:1.5px solid rgba(16,185,129,.35);',
+    'color:#fbbf24;font-size:11.5px;letter-spacing:.4px;padding:9px 13px}',
+    '#kb-modal .m-close{color:#7fd1b9}',
+    '#kb-modal .m-close:hover{color:#fbbf24}',
+    '.kb-top{flex-shrink:0;margin:6px 8px 0;padding:7px 10px 6px;border-radius:12px;',
+    'background:rgba(13,42,48,.85);border:1px solid rgba(16,185,129,.18)}',
     '.kb-now{font-size:15px;font-weight:900;letter-spacing:.2px}',
-    '.kb-sub{margin-top:2px;font-size:10px;font-weight:800;color:#b9b4d6}',
-    '.kb-bar{margin-top:6px;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}',
-    '.kb-fill{height:100%;background:linear-gradient(90deg,#e2be5a,#7ef0c2)}',
+    '.kb-sub{margin-top:2px;font-size:10px;font-weight:800;color:#8fb8b3}',
+    '.kb-sub b{color:#34d399}',
+    '.kb-bar{margin-top:6px;height:8px;border-radius:4px;background:rgba(5,20,24,.9);',
+    'border:1px solid rgba(16,185,129,.22);overflow:hidden}',
+    '.kb-fill{height:100%;background:linear-gradient(90deg,#10b981,#34d399)}',
     '.kb-chip{display:inline-block;margin-top:5px;margin-right:6px;padding:3px 8px;border-radius:9px;',
-    'font-size:9.5px;font-weight:900;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)}',
-    '.kb-chip.bad{background:rgba(239,68,68,.16);border-color:rgba(248,113,113,.6);color:#fecaca}',
-    '.kb-chip.good{background:rgba(34,201,141,.16);border-color:rgba(126,240,194,.55);color:#a7f3d0}',
-    '.kb-tabs{display:flex;gap:6px;padding:0 12px 6px;flex-shrink:0}',
-    '.kb-tab{flex:1;border:1.5px solid rgba(226,190,90,.4);background:rgba(255,224,138,.08);color:#ffe08a;',
+    'font-size:9.5px;font-weight:900;background:rgba(16,185,129,.1);border:1px solid rgba(52,211,153,.25);color:#a7f3d0}',
+    '.kb-chip.bad{background:rgba(220,38,38,.2);border-color:rgba(248,113,113,.55);color:#fecaca}',
+    '.kb-chip.good{background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.5);color:#6ee7b7}',
+    '.kb-tabs{display:flex;gap:6px;padding:6px 8px;flex-shrink:0}',
+    /* Tab đang chọn: HUY HIỆU xanh ngọc, CHỈ TRÍCH đỏ — thay khối vàng #e2be5a
+       chói gắt cũ (màu đó giờ chỉ dành cho chữ tiêu đề/nhãn thưởng). */
+    '.kb-tab{flex:1;border:1.5px solid rgba(52,211,153,.25);background:rgba(15,46,52,.7);color:#8fd8bd;',
     'border-radius:10px;padding:5px 8px;font:900 11px "Segoe UI",sans-serif;cursor:pointer;font-family:inherit}',
-    '.kb-tab.on{background:linear-gradient(180deg,#e2be5a,#b98f2c);color:#1a1204;border-color:#ffe08a}',
+    '.kb-tab.on{background:linear-gradient(135deg,#059669,#10b981);color:#f0fdf4;border-color:#34d399;',
+    'box-shadow:0 4px 14px rgba(16,185,129,.26)}',
+    '.kb-tab.on.bad{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff1f1;border-color:#fca5a5;',
+    'box-shadow:0 4px 14px rgba(220,38,38,.28)}',
     /* Khuôn cuộn đã kiểm chứng ở .cr-list: #app scale nên cấm vh/vw, chỉ con
-       của vỏ flex mới cuộn, pan-y + overscroll:contain để không kéo #app. */
+       của vỏ flex mới cuộn, pan-y + overscroll:contain để không kéo #app.
+       thumb ngọc 8px: hẹp hơn mặc định để không ăn vào chữ cột phải. */
     '.kb-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;',
-    '-webkit-overflow-scrolling:touch;pointer-events:auto;padding:4px 10px 12px;scrollbar-width:thin}',
-    '.kb-row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:4px;border-radius:10px;',
-    'border:1.5px solid rgba(226,190,90,.18);background:rgba(255,255,255,.035)}',
-    '.kb-row.unl{border-color:rgba(126,240,194,.5);background:linear-gradient(90deg,rgba(34,201,141,.14),rgba(226,190,90,.09))}',
-    '.kb-row.miss{border-color:rgba(248,113,113,.5);background:linear-gradient(90deg,rgba(239,68,68,.14),rgba(255,255,255,.03))}',
-    '.kb-row.red{opacity:.5}',
+    '-webkit-overflow-scrolling:touch;pointer-events:auto;padding:4px 10px 12px;scrollbar-width:thin;',
+    'scrollbar-color:rgba(16,185,129,.55) rgba(5,20,24,.55)}',
+    '.kb-list::-webkit-scrollbar{width:8px}',
+    '.kb-list::-webkit-scrollbar-track{background:rgba(5,20,24,.55);border-radius:4px}',
+    '.kb-list::-webkit-scrollbar-thumb{background:rgba(16,185,129,.55);border-radius:4px}',
+    '.kb-list::-webkit-scrollbar-thumb:hover{background:rgba(52,211,153,.8)}',
+    /* padding-right 12px (trái 8) + border-box: thanh cuộn nổi đè ~9px mép phải
+       nên nhãn thưởng "+300 Coin · +150 EXP" sát viền sẽ bị che mất ký tự cuối. */
+    '.kb-row{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;margin-bottom:4px;',
+    'border-radius:10px;box-sizing:border-box;border:1.5px solid rgba(16,185,129,.22);',
+    'background:rgba(11,35,40,.9);user-select:none;-webkit-user-select:none}',
+    '.kb-row.unl{border-color:#10b981;background:linear-gradient(90deg,rgba(16,185,129,.2),rgba(11,35,40,.9))}',
+    '.kb-row.miss{border-color:rgba(248,113,113,.45);background:linear-gradient(90deg,rgba(127,29,29,.24),rgba(11,35,40,.92))}',
+    '.kb-row.red{opacity:.55}',
     '.kb-ic{font-size:17px;width:22px;text-align:center;flex-shrink:0}',
     '.kb-info{flex:1;min-width:0}',
-    '.kb-info b{display:block;font-size:10.5px;font-weight:900;color:#f4f1ff}',
-    '.kb-info s{display:block;text-decoration:none;font-size:8.5px;font-weight:800;color:#b9b4d6;line-height:1.4}',
-    '.kb-tag{font-size:8px;font-weight:900;color:#ffe08a;white-space:nowrap;flex-shrink:0;text-align:right}',
-    '.kb-tag em{font-style:normal;display:block;color:#8fd8bd}',
-    '.kb-fix{border:1.5px solid rgba(126,240,194,.6);background:rgba(34,201,141,.18);color:#d6fff0;',
+    '.kb-info b{display:block;font-size:10.5px;font-weight:900;color:#eafff8}',
+    '.kb-info s{display:block;text-decoration:none;font-size:8.5px;font-weight:800;color:#8fb8b3;line-height:1.4}',
+    '.kb-tag{font-size:8px;font-weight:900;color:#fbbf24;white-space:nowrap;flex-shrink:0;text-align:right}',
+    '.kb-tag em{font-style:normal;display:block;color:#34d399}',
+    '.kb-fix{border:1.5px solid rgba(52,211,153,.55);background:rgba(16,185,129,.2);color:#d9fff2;',
     'border-radius:8px;padding:4px 7px;font:900 9px "Segoe UI",sans-serif;cursor:pointer;font-family:inherit;flex-shrink:0}',
-    '.kb-fix:hover{background:rgba(34,201,141,.34)}',
-    '.kb-note{font-size:9px;font-weight:800;color:#8fd8bd;padding:2px 4px 8px;line-height:1.5}',
+    '.kb-fix:hover{background:rgba(16,185,129,.36)}',
+    '.kb-note{font-size:9px;font-weight:800;color:#7fd1b9;padding:2px 4px 8px;line-height:1.5}',
+    '.kb-note b{color:#fbbf24}',
+    /* Biểu đồ 7 ngày: cột flex đều nên co theo bề rộng modal, không cần vh/vw.
+       Cột % cao theo #kb-chart .kb-stack (32px cố định) → không phình. */
+    '.kb-chart{margin:6px 0 2px;padding:5px 7px 4px;border-radius:10px;background:rgba(5,20,24,.55);',
+    'border:1px solid rgba(16,185,129,.18)}',
+    '.kb-ch-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:8px;',
+    'font-weight:900;color:#6f9a94;letter-spacing:.3px;line-height:1.35}',
+    '.kb-ch-t b{color:#34d399}',
+    '.kb-cols{display:flex;align-items:flex-end;gap:3px;margin-top:4px}',
+    '.kb-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}',
+    '.kb-stack{display:flex;flex-direction:column-reverse;gap:1px;width:100%;height:32px;border-radius:3px;',
+    'background:rgba(16,185,129,.08);overflow:hidden}',
+    '.kb-stack i{display:block;width:100%;border-radius:2px}',
+    '.kb-stack i.b{background:#22d3ee}.kb-stack i.s{background:#34d399}',
+    '.kb-stack i.r{background:#0e7490}.kb-stack i.a{background:#f87171}',
+    '.kb-col em{font-style:normal;font-size:7.5px;font-weight:900;color:#6f9a94}',
+    '.kb-col.today em{color:#fbbf24}',
+    '.kb-lgd{font-size:7.5px;font-weight:800;color:#6f9a94;margin-top:2px;text-align:center}',
     '#kb-modal.kb-compact .kb-now{font-size:13px}',
     '#kb-modal.kb-compact .kb-top{padding:6px 10px 4px}',
     '#kb-modal.kb-compact .kb-row{padding:5px 7px}',
-    '#kb-modal.kb-compact .kb-info s{font-size:8px}'
+    '#kb-modal.kb-compact .kb-info s{font-size:8px}',
+    '#kb-modal.kb-compact .kb-chart{display:none}'
   ].join('');
   document.head.appendChild(s);
 }
@@ -226,7 +368,11 @@ function kbModal() {
   m.id = 'kb-modal'; m.className = 'modal';
   m.addEventListener('click', function (e) {
     const b = e.target && e.target.closest ? e.target.closest('[data-kb]') : null;
-    if (!b) return;
+    /* Một điều khiển data-kb chỉ ăn khi pointerdown và click rơi TRÊN CÙNG NÓ.
+       Kéo thanh cuộn rồi thả hờ lên nút/tab vì thế thành vô hiệu — đây là bản
+       tương đương của quy tắc "backdrop" vì modal này không có nền tối riêng. */
+    const down = KB.down; KB.down = null;
+    if (!b || b !== down) return;
     const a = b.getAttribute('data-kb');
     if (a === 'close') kbClose();
     else if (a === 'tab') { KB.tab = +b.getAttribute('data-i'); kbRender(); }
@@ -238,6 +384,11 @@ function kbModal() {
       if (e.target && e.target.closest && e.target.closest('.kb-list')) e.stopPropagation();
     }, { passive: true });
   });
+  m.addEventListener('pointerdown', function (e) {
+    /* Không dọn KB.down ở pointerup: thứ tự sự kiện là down → up → click, xoá
+       ở up thì cú bấm thật cũng mất dấu. click bên trên tự dọn. */
+    KB.down = (e.target && e.target.closest) ? e.target.closest('[data-kb]') : null;
+  }, { passive: true });
   document.getElementById('app').appendChild(m);
   return m;
 }
@@ -290,6 +441,7 @@ function kbOpen() {
      style.display) để không vẽ lại vô ích mỗi 0.5s — mở sau thì bảng ra trắng. */
   m.style.display = 'flex';
   m.innerHTML = '';
+  KB.sig = ''; KB.down = null;    // vỏ mới trống trơn → lần vẽ đầu tiên chắc chắn chạy
   kbRender();
   if (typeof beep === 'function') beep(780, 'triangle', .1, .035);
 }
@@ -319,9 +471,34 @@ function kbBlameRow(e, i) {
   return '<div class="kb-row miss ' + (e.red ? 'red' : '') + '"><span class="kb-ic">' + b.ic + '</span>' +
     '<span class="kb-info"><b>' + b.t + '</b><s>' + b.d + ' · ' + (b.note || '') + ' · lúc ' + hh + '</s></span>' + right + '</div>';
 }
-function kbRender() {
+/* Chữ ký mọi thứ bảng Thật sự in ra. ĐỔI → phải vẽ lại; KHÔNG đổi → bỏ qua, nhờ
+   vậy nhịp 0.5s của kbTick không còn xoá .kb-list (và scrollTop) mỗi nhịp.
+   Cố ý KHÔNG cho S.coin/S.xp vào: bảng không in hai số đó, mà chúng đổi liên tục
+   thì chữ ký sẽ mất tác dụng. S.level thì CÓ — huy hiệu "Vượt cảnh giới" tiến
+   theo cấp. Con đếm giây của debuff cũng đứng ngoài signature: nó nhích mỗi giây
+   mà chỉ là một dòng chữ, kbLiveChip sửa tại chỗ. */
+function kbSig() {
+  const st = KB.st, bl = st.blame || [];
+  let red = 0;
+  for (let i = 0; i < bl.length; i++) if (bl[i] && bl[i].red) red++;
+  const last = bl.length ? (bl[bl.length - 1].t | 0) : 0;
+  const tb = kbBucket(kbDayKey(Date.now()), false) || {};
+  const s = (typeof S !== 'undefined' && S) ? S : {};
+  return [KB.tab, kbUnl(st), st.praise | 0, st.resc | 0, st.want ? 1 : 0,
+    bl.length, red, last, kbDebuffOn() ? 1 : 0, (s.level | 0), (st.earn | 0),
+    (tb.bot | 0) + '/' + (tb.self | 0) + '/' + (tb.msn | 0), (st.hist || []).length].join('~');
+}
+function kbRender(force) {
   if (!kbShown()) return;
   const m = kbModal(), st = KB.st;
+  const sig = kbSig();
+  if (sig === KB.sig && !force) { kbLiveChip(); return; }
+  KB.sig = sig;
+  /* Vẽ lại = innerHTML mới hoàn toàn → node .kb-list cũ bị vứt, scrollTop về 0.
+     Bắt lại TRƯỚC khi ghi, trả lại NGAY sau khi ghi (đọc/ghi scrollTop là layout
+     đồng bộ nên không cần chờ khung hình kế). */
+  const oldList = m.querySelector('.kb-list');
+  const savedScroll = oldList ? oldList.scrollTop : 0;
   const r = KB_RANKS[kbRankIdx()], open = kbBlameOpen(st);
   const pct = Math.max(4, Math.min(100, Math.round((kbScore() + 3) / (KB_RANKS.length * 4) * 100)));
   const left = Math.max(0, Math.ceil(((st.deb || 0) - Date.now()) / 1000));
@@ -345,14 +522,26 @@ function kbRender() {
     '<div><span class="kb-chip good">🏆 ' + kbUnl(st) + '/' + KB_BADGES.length + ' huy hiệu</span>' +
     '<span class="kb-chip good">✨ Bị động +' + kbPassive() + '% EXP/Coin</span>' +
     '<span class="kb-chip good">🤖 Bot cứu ' + (st.resc | 0) + '</span>' +
-    (left > 0 ? '<span class="kb-chip bad">⚠️ Bị Sếp Phê Bình ' + left + 's (-10%)</span>' : '') +
-    '</div></div>' +
+    (left > 0 ? '<span class="kb-chip bad deb">⚠️ Bị Sếp Phê Bình ' + left + 's (-10%)</span>' : '') +
+    '</div>' + kbChart() + '</div>' +
     '<div class="kb-tabs"><button class="kb-tab ' + (KB.tab === 0 ? 'on' : '') + '" data-kb="tab" data-i="0">🏆 HUY HIỆU (' + kbUnl(st) + '/' + KB_BADGES.length + ')</button>' +
-    '<button class="kb-tab ' + (KB.tab === 1 ? 'on' : '') + '" data-kb="tab" data-i="1">⚠️ CHỈ TRÍCH (' + open + ')</button></div>' +
+    '<button class="kb-tab ' + (KB.tab === 1 ? 'on bad' : '') + '" data-kb="tab" data-i="1">⚠️ CHỈ TRÍCH (' + open + ')</button></div>' +
     '<div class="kb-list">' + list + '</div>';
+  const listEl = m.querySelector('.kb-list');
+  if (listEl) listEl.scrollTop = savedScroll;
   const app = document.getElementById('app');
   const shopH = app ? (parseFloat(getComputedStyle(app).getPropertyValue('--shop-h')) || 520) : 520;
   m.classList.toggle('kb-compact', shopH < 430);
+}
+/* Chỉ mỗi con số giây trên chip phê bình — tránh cả bảng redraw 1 lần/giây. */
+function kbLiveChip() {
+  const m = document.getElementById('kb-modal');
+  if (!m) return;
+  const chip = m.querySelector('.kb-chip.deb');
+  if (!chip) return;
+  const left = Math.max(0, Math.ceil(((KB.st.deb || 0) - Date.now()) / 1000));
+  const txt = '⚠️ Bị Sếp Phê Bình ' + left + 's (-10%)';
+  if (chip.textContent !== txt) chip.textContent = txt;
 }
 
 /* ---------- NHỊP: mở huy hiệu, dò án phạt, vẽ lại bảng ---------- */
@@ -392,12 +581,14 @@ function kbTick() {
   if (kbShown()) kbRender();
   kbHudPaint();
 }
-/* thanh đếm ngược debuff + hết hạn phê bình vẽ lại mỗi 0.5s, các phần khác đứng yên */
+/* Nhịp nhanh (<500ms) lúc bảng mở: chỉ cập nhật con số giây trên chip phê bình.
+   Hết hạn debuff thì kbRender() mới vẽ lại ĐÚNG 1 lần để gỡ chip (signature đã
+   đổi vì kbDebuffOn() lật 1→0). */
 function kbPaintLive() {
   const m = document.getElementById('kb-modal');
   if (!m) return;
-  const chip = m.querySelector('.kb-chip.bad');
-  if (!kbDebuffOn() && chip) kbRender();
+  if (!kbDebuffOn()) { if (m.querySelector('.kb-chip.deb')) kbRender(); return; }
+  kbLiveChip();
 }
 
 /* ---------- BỌC HÀM (ADD-ONLY) ---------- */
@@ -463,5 +654,6 @@ window.KPI_BADGES = {
   st: KB, badges: KB_BADGES, blames: KB_BLAMES, ranks: KB_RANKS,
   score: kbScore, rank: kbRankIdx, passive: kbPassive, debuff: kbDebuffOn,
   blame: kbBlame, praise: kpiPraise, redeem: kbRedeem, reward: kbReward,
-  open: kbOpen, close: kbClose, render: kbRender, tick: kbTick
+  open: kbOpen, close: kbClose, render: kbRender, tick: kbTick,
+  log: kpiLog, series: kbSeries, chart: kbChart
 };
