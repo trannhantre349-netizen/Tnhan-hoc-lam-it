@@ -278,10 +278,15 @@ const ASSETS = {
   bgTransKhu7: 'assets/img/baked/bg_trans_khu7_xianxia.png?v=1',
   bgTransKhu8: 'assets/img/baked/bg_trans_khu8_graveyard.png?v=1',
   transMounts1: 'assets/img/baked/trans_mounts_1.png?v=1',
-  transMounts2: 'assets/img/baked/trans_mounts_2.png?v=1'
+  transMounts2: 'assets/img/baked/trans_mounts_2.png?v=1',
+  /* V76: 🦀 XE CUA CÔNG NGHỆ — nguồn assets/img/crab_car.png (WebP lossless đổi
+     tên, 2720x1530, lưới 1 hàng x 3 cột NỀN TRẮNG) tẩy nền + cắt cụm + căn đáy
+     ngoại tuyến bằng `node tools/bake-trans.cjs --crab` -> baked/crab_car.png
+     1536x512 = 3 ô 512: mặt trước / mặt sau / trở ngang phải. */
+  crabCar: 'assets/img/baked/crab_car.png?v=1'
 };
 
-const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null, wgStations12: null, tuLinhPets: null, emergencyBot: null, bgTransKhu1: null, bgTransKhu2: null, bgTransKhu4: null, bgTransKhu5: null, bgTransKhu6: null, bgTransKhu7: null, bgTransKhu8: null, transMounts1: null, transMounts2: null };
+const IMG = { bg: null, chars: {}, avf: null, femSprites: null, maleSprites: null, street: null, streetExtra: null, traffic: null, street_bg: null, interior_bg: null, net_bg: null, hw_bg: null, ccna_bg: null, it_bg: null, dc_bg: null, isp_bg: null, sales_bg: null, noc_bg: null, lunar_bg: null, creatures: null, bunny: null, hvStations: null, hvBg: null, hvBgClean: null, ipBg: null, ipBench: null, ipMonkSheet: null, ipAbbot: null, hellBg: null, demonSheet: null, hellNpcs: null, hellSt1: null, hellSt2: null, hellSt3: null, hellSt4: null, hellSt5: null, hellSt6: null, hellGate: null, hellJobNpcs: null, heavenGate: null, stAiAudit: null, stAntiScam: null, stFirewall: null, stRouting: null, xmasProps: null, cloudWisps: null, wSunnyProps: null, wRainProps: null, wMatrixProps: null, npcRainUmbrellas: null, npcSunItems: null, npcMatrixItems: null, npcXmasItems: null, npcChibiHd: null, xianxiaBg: null, xianxiaSheet: null, xianxiaNpcs: null, npcXianxiaItems: null, xianxiaGate: null, xianxiaShop: null, xianxiaDisciples: null, wgProps: null, wgBg: null, wgStations12: null, tuLinhPets: null, emergencyBot: null, bgTransKhu1: null, bgTransKhu2: null, bgTransKhu4: null, bgTransKhu5: null, bgTransKhu6: null, bgTransKhu7: null, bgTransKhu8: null, transMounts1: null, transMounts2: null, crabCar: null };
 let assetsReady = false;
 
 /* ============================================================
@@ -551,6 +556,9 @@ function transImg(key) {
   /* V72: bot trực ca — vào jobs như các ảnh bake khác; thiếu ảnh thì
      emergency-bot.js vẽ bot bằng vector tam giác+đèn, tính năng vẫn chạy. */
   jobs.push(loadOne(ASSETS.emergencyBot).then(im => { IMG.emergencyBot = im; }));
+  /* V76: sheet 3 tư thế Xe Cua để NGOÀI jobs đúng khuôn 4 sheet cầm tay
+     V58/V59 — chưa nạp kịp thì nhân vật đi bộ bình thường, không lỗi vẽ. */
+  loadOne(ASSETS.crabCar).then(im => { IMG.crabCar = im; });
 
   Object.entries(ASSETS.chars).forEach(([k, src]) => {
     jobs.push(loadOne(src).then(im => { IMG.chars[k] = im; }));

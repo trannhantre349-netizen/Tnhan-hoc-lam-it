@@ -10,3 +10,8 @@ assets/image_16.png
 # 2 sheet PHƯƠNG TIỆN assets/img/transition_mounts_*.png vẫn theo về Git vì
 # tools/bake-trans.cjs cần nguồn để tẩy nền flood-fill khi artist vẽ lại.
 assets/img/bg_trans_khu*.png
+
+# ẢNH NGUỒN 🦀 XE CUA CÔNG NGHỆ (V76) — WebP lossless đổi tên .png 2720x1530, ~4MB,
+# chỉ để bake lại: node tools/bake-trans.cjs --crab. Bản 1536x512 (601KB) đã tẩy nền
+# trong assets/img/baked/crab_car.png mới là thứ game nạp và theo về Git.
+assets/img/crab_car.png

@@ -6,6 +6,7 @@
        node tools/bake-trans.cjs
        node tools/bake-trans.cjs --bg       ( chỉ 7 ảnh nền )
        node tools/bake-trans.cjs --mounts    ( chỉ 2 sheet phương tiện )
+       node tools/bake-trans.cjs --crab      ( chỉ sheet 🦀 Xe Cua Công Nghệ )
        node tools/bake-trans.cjs --debug     ( ghép nền hồng soi viền )
 
    NGUỒN (assets/img/, đều là WebP lossless đổi tên .png, 2720x1530 = 16:9):
@@ -27,6 +28,9 @@
                            biên (khép kín nên không thủng vào trong thân xe),
                            feather 2px, giữ nguyên tỉ lệ, CĂN GIỮA trục x và
                            neo ĐÁY cụm cách đáy ô 16px. PNG thật có kênh alpha.
+     crab_car.png          V76: 1536x512 = 3 ô 512x512 cho 🦀 Xe Cua Công Nghệ
+                           (js/crab-car.js) — cùng khuôn tẩy nền/căn đáy ở trên,
+                           cột 1 mặt trước, cột 2 mặt sau, cột 3 trở ngang phải.
 
    Vì sao không key nền lúc chạy: assets.js ghi rõ Chrome mở game bằng file:///
    cấm đọc pixel ảnh cùng đĩa (tainted canvas) nên mọi khử nền làm ngoại tuyến.
@@ -41,7 +45,7 @@ const SRC = path.join(ROOT, 'assets', 'img');
 const OUT = path.join(SRC, 'baked');
 const argv = process.argv.slice(2);
 const DEBUG = argv.includes('--debug');
-const only = argv.find(a => a === '--bg' || a === '--mounts');
+const only = argv.find(a => a === '--bg' || a === '--mounts' || a === '--crab');
 
 /* ---------- nền ---------- */
 const BG = [
@@ -60,6 +64,12 @@ const MOUNTS = [
   ['transition_mounts_1.png', 4, 'trans_mounts_1.png'],
   ['transition_mounts_2.png', 3, 'trans_mounts_2.png']
 ];
+/* V76: 🦀 XE CUA CÔNG NGHỆ — assets/img/crab_car.png lưới 1 hàng x 3 CỘT THẬT
+   (đo ngoại tuyến: 3 cụm nối liền 777x567 / 776x537 / 830x562, mọi cụm còn lại
+   <=4px do nén lossy). Cột 1 = mặt trước (đi xuống), cột 2 = mặt sau (đi lên),
+   cột 3 = trở ngang phải (lật ctx.scale(-1,1) khi sang trái) -> đúng thứ tự
+   blobs() sắp theo x0, nên đi chung khuôn MOUNTS, chỉ khác cờ chạy. */
+const CRAB = ['crab_car.png', 3, 'crab_car.png'];
 const CELL = 512, CELL_PAD = 16, FIT = 470;
 
 async function readRGBA(f) {
@@ -243,8 +253,35 @@ function debugPng(p, file) {
   fs.writeFileSync(file, PNG.sync.write(q));
 }
 
+/* Một sheet 1 hàng x N cột: tẩy nền biên -> cắt cụm -> đóng ô CELL vuông. */
+async function bakeSheet(cfg) {
+  const [f, expect, dst] = cfg;
+  const src = path.join(SRC, f);
+  if (!fs.existsSync(src)) { console.log('BỎ QUA (thiếu nguồn): ' + f); return; }
+  const im = await readRGBA(src);
+  const mask = backgroundMask(im);
+  const bs = blobs(im, mask);
+  if (bs.length !== expect) {
+    console.log('!! ' + f + ': tìm thấy ' + bs.length + ' cụm, dự kiến ' + expect +
+      ' — ' + bs.map(b => b.n + '@x' + b.x0).join(', '));
+  }
+  const out = new PNG({ width: CELL * bs.length, height: CELL });
+  const rects = [];
+  for (let i = 0; i < bs.length; i++) {
+    const r = blit(im, mask, bs[i], out, i);
+    rects.push(i + ':' + (i * CELL) + ',' + bs[i].x0 + '-' + bs[i].x1 + ' -> ' + r.dw + 'x' + r.dh);
+  }
+  fs.writeFileSync(path.join(OUT, dst), PNG.sync.write(out));
+  console.log('XE   ' + dst.padEnd(30) + out.width + 'x' + out.height + '  ' + bs.length + ' ô  ' +
+    (fs.statSync(path.join(OUT, dst)).size / 1024).toFixed(0) + 'KB');
+  console.log('     ' + rects.join(' | '));
+  if (DEBUG) debugPng(out, path.join(ROOT, 'tmp', 'dbg_' + dst));
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+
+  if (only === '--crab') { await bakeSheet(CRAB); return; }
 
   if (only !== '--mounts') {
     for (const [f, tw] of BG) {
@@ -259,28 +296,5 @@ function debugPng(p, file) {
     }
   }
 
-  if (only !== '--bg') {
-    for (const [f, expect, dst] of MOUNTS) {
-      const src = path.join(SRC, f);
-      if (!fs.existsSync(src)) { console.log('BỎ QUA (thiếu nguồn): ' + f); continue; }
-      const im = await readRGBA(src);
-      const mask = backgroundMask(im);
-      const bs = blobs(im, mask);
-      if (bs.length !== expect) {
-        console.log('!! ' + f + ': tìm thấy ' + bs.length + ' cụm, dự kiến ' + expect +
-          ' — ' + bs.map(b => b.n + '@x' + b.x0).join(', '));
-      }
-      const out = new PNG({ width: CELL * bs.length, height: CELL });
-      const rects = [];
-      for (let i = 0; i < bs.length; i++) {
-        const r = blit(im, mask, bs[i], out, i);
-        rects.push(i + ':' + (i * CELL) + ',' + bs[i].x0 + '-' + bs[i].x1 + ' -> ' + r.dw + 'x' + r.dh);
-      }
-      fs.writeFileSync(path.join(OUT, dst), PNG.sync.write(out));
-      console.log('XE   ' + dst.padEnd(30) + out.width + 'x' + out.height + '  ' + bs.length + ' ô  ' +
-        (fs.statSync(path.join(OUT, dst)).size / 1024).toFixed(0) + 'KB');
-      console.log('     ' + rects.join(' | '));
-      if (DEBUG) debugPng(out, path.join(ROOT, 'tmp', 'dbg_' + dst));
-    }
-  }
+  if (only !== '--bg') { for (const s of MOUNTS) await bakeSheet(s); }
 })().catch(e => { console.error(e); process.exit(1); });

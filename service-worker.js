@@ -383,7 +383,64 @@
    hover/active #fbbf24→#d4af37, corner trong suốt. padding-right 12px của .kb-row vẫn
    giữ vì Chrome trừ rãnh 12px vào layout, chữ cột phải không bị cắt.
    Tăng lên it-game-v1.144. */
-const CACHE_NAME = 'it-game-v1.144';
+/* v1.145 (V78): NHIỆM VỤ NGÀY & ĐIỂM DANH 7 NGÀY — module mới js/daily-quests.js.
+   Mỗi ngày bốc 3 nhiệm vụ từ 12 việc có thật trong game (ải Khu 1/2/3/4/6/8, trạm Xu
+   Hướng, kỹ năng Tứ Linh, báo động khẩn cấp, luyện đan, độ kiếp) bằng mulberry32 seed
+   hash của ngày nên F5 không đảo danh sách; dqEnsureDay() chạy mỗi nhịp nên mở tab
+   xuyên nửa đêm tự sang bộ mới. Tab hai là điểm danh chuỗi 7 ngày, thưởng tăng dần
+   Coin/EXP/Linh Thạch (XS.thach + xsSave) và mốc ngày 7. Tiến độ đếm theo SỰ KIỆN:
+   ải cày lại được nên đếm S.missionsDone sẽ đứng yên với người chơi đã xong nội dung.
+   Bọc finishMission/lqmWin/hvMiniWin/hlMgWin/xxMgWin/wgMgWin/mgtWin/winRender/
+   repairReturn + 5 hàm tlp* + ebKpiLog bằng dqWrap(), có copy cờ *Hooked của module
+   khác lên wrapper mới để hai addon không re-wrap lẫn nhau mỗi frame. Trạng thái nằm
+   ở khóa riêng it_daily_quests_v1 (saveGame bản gốc whitelist cứng, key lạ trong S bị
+   xoá ngay lúc boot) nên save-backup tự cuốn theo, không cần sửa file đó. Modal cùng
+   tông Ngọc Bích – Vàng Kim #06181b→#0b2529 + viền #d4af37, thanh cuộn vàng kim 12px
+   thuần ::-webkit-scrollbar (cấm scrollbar-width/scrollbar-color), cổng dq-compact
+   dưới --shop-h 430px cho màn ngang 844×390, nút 📅 vào ray #hud-rail và ẩn theo
+   #dock-tr ở Khu 5 Zen / Khu 6/7/8. Nạp TRƯỚC camera-zoom.js, index.html thêm 1 thẻ
+   script. Tăng lên it-game-v1.145. */
+/* v1.146 (V79): THẺ CĂN CƯỚC KỸ SƯ IT — module mới js/it-passport.js. Thẻ tổng
+   hợp chỉ ĐỌC: avatar cắt từ sheet bake qua skHeadInto(), cảnh giới + danh hiệu từ
+   cultivation-rank.js (crRankIdx/crRealm/crTitle), xếp loại từ kpi-badges.js
+   (kbRankIdx + KB_RANKS), linh thú xuất chiến từ companion-pets.js (tlpAct) và 8
+   thanh tiến độ khu dựng từ S.missionsDone (STAGES, win0..2, LUNAR_STAGES, HV_PCS,
+   hell_st1..5 + hell_king, XX_STATIONS, WG_STATIONS); Khu 5 Zen không có ải nên đo
+   bằng Sổ Nguyện Ước network_city_it_prayers. Nút 📸 vẽ lại tấm thẻ 1000x630 x2 =
+   2000x1260 lên Canvas 2D rồi toBlob() tải the-can-cuoc-it.png (fallback toDataURL),
+   chờ document.fonts.ready cho dấu tiếng Việt. Chạy file:// khiến canvas NHIỄM ĐỘC
+   vì drawImage ảnh bake cùng đĩa (js/assets.js:271) -> ipassSheetClean() dò bằng
+   getImageData rồi tự sơn chibi vector dự phòng, vẫn tải được ảnh. Modal cùng tông
+   Ngọc Bích – Vàng Kim, thanh cuộn vàng kim 12px thuần ::-webkit-scrollbar, cổng
+   ip-compact dưới --shop-h 430px, nút 🪪 vào ray #hud-rail và ẩn theo #dock-tr.
+   Khóa riêng it_passport_v1, bọc render + confirmResetGame (xóa khóa khi reset).
+   SW cache-first nên phải đổi CACHE_NAME: nó giữ index.html trong cache cũ,
+   nếu không thì thẻ 🪪 không xuất hiện ở máy đã chơi. Tăng lên it-game-v1.146. */
+/* v1.147 (V80): RƯƠNG CÔNG NGHỆ MAY MẮN — module mới js/lucky-crate.js. ADD-ONLY:
+   1 lượt mở MIỄN PHÍ mỗi ngày (reset theo YYYY-MM-DD thật, chấm đỏ 🎁 trên ray
+   #hud-rail khi còn lượt) + mở tiếp 350 Coin. Quay trọng số 6 phần thưởng: BÙA x2
+   EXP và GIÀY TỐC ĐỘ ghi thẳng BOOST.xp/BOOST.spd (mốc epoch-ms, HUD ⚡☕ của game
+   tự hiển thị), TÚI COIN 200-800 qua addCoin(), MỎ LINH THẠCH +2 và HỒ LÔ LINH ĐAN
+   +1 vào XS.thach/XS.dan của xianxia-shop.js — thiếu Tàng Bảo Các thì đổi ra Coin
+   theo giá quầy nên không mất lượt. Chốt Độ may: 8 lượt liền chưa nổ THẦN THOẠI thì
+   lượt sau chắc nổ. Rung + bật nắp + tia sáng/hạt vàng vẽ Canvas 2D ăn nhịp render()
+   (dt tích luỹ, tab ẩn nghỉ theo game), icon 100% canvas/không nạp ảnh. Khóa riêng
+   it_lucky_crate_v1, bọc render + confirmResetGame với cờ __lcRenderHook.
+   Lưu ý: kế hoạch V78 ghi "nâng lên it-game-v1.145" nhưng 1.145 đã dùng cho
+   daily-quests và 1.146 cho it-passport nên bản này nhảy lên 1.147. */
+/* v1.148 (V76): 🦀 XE CUA CÔNG NGHỆ — module mới js/crab-car.js + sheet đã bake
+   assets/img/baked/crab_car.png (nguồn crab_car.png 2720x1530 lưới 1x3 nền TRẮNG,
+   tẩy nền flood-fill từ 4 biên + feather 2px, căn giữa trục X và neo đáy từng ô bằng
+   `node tools/bake-trans.cjs --crab` -> 1536x512 = 3 ô 512: mặt trước / mặt sau /
+   trở ngang phải, lật ctx.scale(-1,1) khi sang trái). ADD-ONLY: bọc drawSprite để vẽ
+   thân cua 76px NGAY TRƯỚC nhân vật rồi nâng người lái ngồi trên mui (bóng rơi đúng
+   xuống vỏ), bọc update đọc hướng đi + bắn hạt phản lực cyan theo dt tích luỹ nên tab
+   ẩn không nhảy cóc. +32% tốc độ bằng accessor trên S.p.spd — saveData() (game.js:843)
+   không ghi S.p nên file save giữ nguyên từng byte. Còi "Cạch cạch! Bíp bíp!" qua phím
+   H hoặc chạm vào xe (bỏ pixel thiết kế ngược qua ctx.getTransform()). Mở khoá 1.500
+   Coin, tự đậu khi vào nhà/minigame, nút 🦀 ẩn theo #dock-tr ở Khu 5 Zen / Khu 6-7-8.
+   Khóa riêng it_crab_car_v1, bọc confirmResetGame với cờ __crabResetHook. */
+const CACHE_NAME = 'it-game-v1.148';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -424,6 +481,10 @@ const PRECACHE = [
      save-backup tạo lúc render). */
   './js/save-backup.js',
   './js/hud-tips.js',
+  './js/daily-quests.js',
+  './js/it-passport.js',
+  './js/lucky-crate.js',
+  './js/crab-car.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
   './js/widescreen.js',
@@ -619,6 +680,9 @@ const PRECACHE = [
   './assets/img/baked/bg_trans_khu8_graveyard.png?v=1',
   './assets/img/baked/trans_mounts_1.png?v=1',
   './assets/img/baked/trans_mounts_2.png?v=1',
+  /* V76: sheet 🦀 XE CUA CÔNG NGHỆ (js/crab-car.js) — nguồn assets/img/crab_car.png
+     2720x1530 lưới 1x3 NỀN TRẮNG, bake bằng `node tools/bake-trans.cjs --crab`. */
+  './assets/img/baked/crab_car.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

@@ -708,6 +708,51 @@
      Khu 5 Zen / Khu 6/7/8 dọn HUD thì mẹo tự biến mất theo. ADD-ONLY: chỉ bọc
      render(). Nạp SAU save-backup.js vì mẹo 💾 cần nút #sb-export do file đó tạo. -->
 <script src="js/hud-tips.js"></script>
+<!-- V78: NHIỆM VỤ NGÀY & ĐIỂM DANH 7 NGÀY (js/daily-quests.js). File ADD-ONLY:
+     mỗi ngày bốc 3 nhiệm vụ từ 12 việc có thật trong game (ải Khu 1-8, trạm Xu
+     Hướng, kỹ năng Tứ Linh, báo động khẩn cấp, luyện đan, độ kiếp) bằng PRNG seed
+     theo 'YYYY-MM-DD' nên F5 không đảo danh sách, dqEnsureDay() chạy mỗi nhịp nên
+     mở tab xuyên nửa đêm tự sang bộ mới. Điểm danh chuỗi 7 ngày thưởng tăng dần
+     Coin/EXP/Linh Thạch + mốc ngày 7. Tiến độ đếm theo SỰ KIỆN (bọc finishMission,
+     lqmWin, hvMiniWin, hlMgWin, xxMgWin, wgMgWin, mgtWin, winRender, repairReturn,
+     5 hàm tlp*, ebKpiLog) vì ải cày lại được — đếm S.missionsDone sẽ đứng yên với
+     người chơi đã xong nội dung. Trạng thái nằm ở khóa riêng it_daily_quests_v1
+     (saveGame bản gốc whitelist cứng nên key lạ trong S bị xoá lúc boot), nút 📅
+     vào ray #hud-rail và ẩn theo #dock-tr ở Khu 5 Zen / Khu 6/7/8. Nạp SAU
+     hud-tips.js (cần #hud-rail + ebRail của emergency-bot) và TRƯỚC camera-zoom.js
+     để nút mới xếp cuối ray, không đẩy cụm HUD cũ. -->
+<script src="js/daily-quests.js"></script>
+<!-- V79: THẺ CĂN CƯỚC KỸ SƯ IT & XUẤT PNG (js/it-passport.js). File ADD-ONLY: chỉ
+     ĐỌC hồ sơ từ module đã có — skins.js cắt avatar theo sheet bake, cultivation-
+     rank.js (cảnh giới + danh hiệu), kpi-badges.js (xếp loại), companion-pets.js
+     (linh thú xuất chiến) và S.missionsDone để dựng 8 thanh tiến độ khu. Nút 🪪 vào
+     ray #hud-rail, ẩn theo #dock-tr ở Khu 5 Zen / Khu 6/7/8. Ảnh xuất vẽ lại toàn
+     thẻ trên Canvas 2D 2000x1260 rồi toBlob() tải the-can-cuoc-it.png; chạy file://
+     khiến canvas nhiễm độc (drawImage ảnh bake cùng đĩa) nên ipassSheetClean() dò trước
+     và tự sơn chibi vector dự phòng -> vẫn tải được. Đếm Sổ Nguyện Ước cho Khu 5 vì
+     Thánh Đường không có ải. Khóa riêng it_passport_v1. Nạp SAU daily-quests.js. -->
+<script src="js/it-passport.js"></script>
+<!-- V80: RƯƠNG CÔNG NGHỆ MAY MẮN (js/lucky-crate.js). Module ADD-ONLY: 1 lượt mở MIỄN
+     PHÍ mỗi ngày (reset theo YYYY-MM-DD thật) + mở tiếp 350 Coin, quay có trọng số 6
+     phần thưởng (BÙA x2 EXP, GIÀY TỐC ĐỘ, TÚI COIN 200-800, MỎ LINH THẠCH, HỒ LÔ LINH
+     ĐAN, KHO BỔNG THẦN THOẠI) kèm chốt Độ may: 8 lượt liên tiếp chưa nổ thì lượt sau chắc nổ. Quà trao qua kênh sẵn có của game:
+     BOOST.xp/BOOST.spd (HUD ⚡☕ tự hiển thị), addCoin() và XS.thach/XS.dan của
+     xianxia-shop.js — thiếu Tàng Bảo Các thì đổi ra Coin nên không mất lượt. Rung + bật
+     nắp + tia sáng/hạt vàng vẽ Canvas 2D theo nhịp render(), không setInterval. Nút 🎁
+     vào ray #hud-rail với chấm đỏ khi còn lượt miễn phí, ẩn theo #dock-tr ở Khu 5 Zen /
+     Khu 6/7/8. Khóa riêng it_lucky_crate_v1. Nạp SAU it-passport.js, TRƯỚC camera-zoom.js. -->
+<script src="js/lucky-crate.js"></script>
+<!-- V76: 🦀 XE CUA CÔNG NGHỆ (js/crab-car.js) — PHƯƠNG TIỆN LÁI ĐƯỢC ĐẦU TIÊN.
+     Module ADD-ONLY: bọc drawSprite để vẽ thân cua (baked/crab_car.png 3 ô 512:
+     mặt trước / mặt sau / trở ngang, lật ctx.scale(-1,1) khi sang trái) NGAY TRƯỚC
+     nhân vật rồi nâng người lái ngồi gọn trên mui, nên bóng rơi đúng xuống vỏ và
+     mọi wrapper co giãn của Khu 5/6/8 vẫn áp lên cả hai. Bọc update để đọc hướng
+     đi (game.js chỉ lưu S.p.dir trái/phải) + bắn hạt phản lực cyan theo dt tích
+     luỹ. +32% tốc độ bằng accessor trên S.p.spd (saveData() không ghi S.p nên file
+     save giữ nguyên). Còi "Cạch cạch! Bíp bíp!" bằng phím H hoặc chạm vào xe. Mở
+     khoá 1.500 Coin, tự đậu khi vào nhà/minigame, ẩn nút theo #dock-tr. Khóa riêng
+     it_crab_car_v1. Nạp SAU lucky-crate.js, TRƯỚC camera-zoom.js / widescreen.js. -->
+<script src="js/crab-car.js"></script>
 <!-- V51+V52+V53: PHÓNG TO / THU NHỎ & KÉO CAMERA TỰ DO (soi nhân vật, soi map).
      File ADD-ONLY: ghi CSS transform lên #cv, tạo cụm nút HUD #cz-bar (🔍+ /
      1.0× / 🔍− / 🎯 ngay trái Minimap) và V53 đẩy phần kéo tràn khung phóng sang
