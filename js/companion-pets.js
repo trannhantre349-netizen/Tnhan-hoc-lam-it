@@ -485,6 +485,16 @@ function tlpCss() {
     'background:#2563eb;color:#fff;white-space:nowrap}',
     '.tlp-buy.gh{background:transparent;border:1px solid #475569;color:#94a3b8}',
     '.tlp-buy.go{background:#f59e0b;color:#1c1207}',
+    '.tlp-intro{padding:2px 2px 8px;font-size:11px;color:#94a3b8;line-height:1.4}',
+    /* Nén cho MỌI tab của #shop-modal (nhãn sp-compact do xianxia-shop.js gắn theo
+       --shop-h): màn ngang 844×390 chỉ còn ~320px nội vi, hàng 49px + mô tả dài là
+       cả vùng cuộn nổi đúng một Thần Thú. Ở đây ép mô tả về 1 dòng, hạ icon/chữ. */
+    '#shop-modal.sp-compact .tlp-intro{padding:1px 2px 5px;font-size:9.5px}',
+    '#shop-modal.sp-compact .tlp-row{padding:4px 6px;margin-bottom:4px;gap:6px}',
+    '#shop-modal.sp-compact .tlp-ic{font-size:17px;width:22px}',
+    '#shop-modal.sp-compact .tlp-info b{font-size:11px}',
+    '#shop-modal.sp-compact .tlp-info s{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#shop-modal.sp-compact .tlp-buy{font-size:9.5px;padding:4px 7px}',
     '@media (max-height:420px){.tlp-info s{font-size:10px}.tlp-row{padding:6px}}'
   ].join('');
   (document.head || document.documentElement).appendChild(s);
@@ -637,7 +647,13 @@ renderShop = function () {
   if (!mine) {
     mine = document.createElement('button');
     mine.id = 'tlp-tab'; mine.className = 'sp-tab'; mine.textContent = '🐾 Tứ Linh';
-    mine.addEventListener('click', () => { TLP.tabOn = !TLP.tabOn; TLP.fresh = 1; renderShop(); });
+    mine.addEventListener('click', () => {
+      TLP.tabOn = !TLP.tabOn; TLP.fresh = 1;
+      /* Nhường .sp-list + .sp-foot: tab ☯️ Tàng Bảo Các vẽ đè cả hai, nếu không
+         đóng nó thì dòng gợi ý vàng của Tu Tiên vẫn hiện trên tab Tứ Linh. */
+      if (TLP.tabOn && window.XIANXIA_SHOP) window.XIANXIA_SHOP.tabOff();
+      renderShop();
+    });
     const hint = tabs.querySelector('.sp-tab-hint');
     tabs.insertBefore(mine, hint || null);
   } else if (mine.parentNode !== tabs) {
@@ -648,7 +664,7 @@ renderShop = function () {
   Array.prototype.forEach.call(tabs.querySelectorAll('.sp-tab'), b => b.classList.toggle('act', b === mine));
   m.classList.remove('wd-mode');
   list.className = 'sp-list tlp-scroll';
-  list.innerHTML = '<div style="padding:2px 2px 8px;font-size:11px;color:#94a3b8">Chọn Thần Thú xuất chiến — mở khoá bằng Coin, kỹ năng chạy ngay trên mọi bản đồ ngoài trời.</div>' + tlpRows();
+  list.innerHTML = '<div class="tlp-intro">Chọn Thần Thú xuất chiến — mở khoá bằng Coin, kỹ năng chạy ngay trên mọi bản đồ ngoài trời.</div>' + tlpRows();
   list.onclick = ev => {
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-tlp]') : null;
     if (!b) return;

@@ -440,7 +440,47 @@
    H hoặc chạm vào xe (bỏ pixel thiết kế ngược qua ctx.getTransform()). Mở khoá 1.500
    Coin, tự đậu khi vào nhà/minigame, nút 🦀 ẩn theo #dock-tr ở Khu 5 Zen / Khu 6-7-8.
    Khóa riêng it_crab_car_v1, bọc confirmResetGame với cờ __crabResetHook. */
-const CACHE_NAME = 'it-game-v1.148';
+/* v1.149 (V80): SỬA 4 LỖI HIỂN THỊ MOBILE & CHUYỂN CẢNH — không đổi gameplay,
+   không đụng file save. (1) css/style.css thêm khối #shop-modal.sp-compact nén header,
+   thanh tab, thẻ item, nút mua và footer cho MỌI tab (trước chỉ tab ☯️ có
+   .xs-compact nên Phụ Kiện IT / Tủ Đồ / Tứ Linh vẫn vẽ cỡ desktop, nhô đúng 1 dòng);
+   xianxia-shop.js tách spCompactSync() gắn nhãn chung theo --shop-h < 430, còn
+   .sp-foot bị bóp về 1 dòng; sửa ".sp-head b" (vốn là nhãn cho tiêu đề CỬA HÀNG IT)
+   ăn luôn <b>số coin</b> làm ví Coin xuống 2 dòng — header nén từ 54px còn 37px. (2) Tab ☯️ và 🐾 giờ loại trừ nhau (xsTabOff /
+   XIANXIA_SHOP.tabOff) nên dòng gợi ý vàng "Tàng Bảo Các còn trống…" không còn
+   rơi sang tab Tứ Linh. (3) kpi-badges.js mở rộng .kb-compact (head, khối xếp hạng,
+   chip, 2 tab, chú thích 1 dòng) để vùng cuộn hiện >= 5 huy hiệu trên 844x390.
+   (4) area-transition.js vẽ lại banner: gán ctx.font TRƯỚC measureText, đo riêng icon
+   và chữ rồi căn trái bằng tay (textAlign 'center' cộng advance emoji 41px trong khi
+   mực chỉ 29px -> lệch phải ~26px), tự nới chuồng tới 92% ngang và hạ cỡ chữ khi chật;
+   thêm AREA_TRANS.isPlaying()/pending() + cửa chặn showBanner nên khung giới thiệu tím
+   của Khu 5 (và Khu 3/4/8) chỉ hiện 120ms sau khi cắt cảnh tắt hẳn. */
+/* v1.150 (V81): THÊM TÍNH NĂNG VÒNG QUAY MAY MẮN (js/lucky-wheel.js) — module
+   ADD-ONLY mới, không sửa logic gameplay cũ. Nút 🎡 trên #hud-rail (ẩn cùng
+   #dock-tr ở Khu 5 Zen / Khu 8) mở bảng quay: ĐÚNG 1 lượt miễn phí mỗi ngày,
+   không bán thêm lượt, có đồng hồ đếm tới 00:00. 8 ô theo trọng số
+   4/3/10/13/16/18/20/16: Hoàn Thành Hết Nhiệm Vụ Ngày (bơm DQ.prog = q.n rồi
+   dqRender để bấm nhận sạch; nếu cả 3 đã xong từ trước -> 1.000 Coin + 2 Linh
+   Đan), Thanh Vân Phi Kiếm (XS.sword/fly = 1, đã có -> 900 Coin), Bùng Nổ Tu Vi
+   5 phút (XS.boostUntil), x2 Bồi Nguyên Đan, x3 Tụ Linh Thạch, Combo x2 EXP +
+   Tốc Chạy 5 phút (BOOST.xp/spd của engine nên HUD ⚡☕ chạy đúng), Túi Coin
+   350-750, và an ủi 50 Coin. Trừ lượt NGAY lúc bắt đầu quay và trao thưởng vào
+   cuối vòng (ESC giữa chừng vẫn nhận đủ quà, không nuốt lượt). Ảnh đĩa bake
+   ngoài tuyến bằng `node tools/bake-trans.cjs --wheel` (2048² nền trắng ->
+   512² trong suốt tròn, giữ nguyên vách quạt ở bội số 45° tính từ 12h); sheet
+   phụ kiện 1x3 chưa có ảnh nguồn nên module vẽ kim/nút tâm/hộp quà bằng vector.
+   Khóa localStorage riêng it_lucky_wheel_v1, bọc confirmResetGame. */
+/* v1.151 (V82): VÒNG QUAY MAY MẮN — chỉ chỉnh hiển thị, không đổi logic quay/dữ liệu.
+   Tiêu đề .lw-head căn giữa tuyệt đối (✕ neo absolute mép phải); modal PC nới
+   max-width 560->800px, cột phải 210->236px (hết cắt chữ "Combo ×2 EXP + Tốc Chạy",
+   compact cho xuống dòng thay vì ellipsis), cột trái bớt padding để đĩa lấp gần kín
+   chiều cao (R ~211px trên PC thay vì ~158). Nhãn 8 ô vẽ lại: icon + CHỮ LUÔN THẲNG
+   ĐỨNG theo màn hình (vị trí vẫn quay theo đĩa, cộng LW_RT.ang mỗi khung hình) nên
+   không ô nào ngược đầu; mỗi nhãn 2 dòng đậm, strokeText viền tối nổi trên cả quạt
+   ngọc lẫn ô vàng. Sửa lặp đôi emoji ở TỶ LỆ 8 Ô / LỊCH SỬ (tt bỏ icon dẫn đầu,
+   lwHist in thẳng x.l đã có icon) và đưa #lw-modal lên z-index:133 — trên dải đỏ
+   🚨 #mgt-alert (119) nhưng dưới bảng khẩn cấp (134), xác nhận (140), overlay (150). */
+const CACHE_NAME = 'it-game-v1.151';
 
 const PRECACHE = [
   // --- vỏ ứng dụng ---
@@ -485,6 +525,7 @@ const PRECACHE = [
   './js/it-passport.js',
   './js/lucky-crate.js',
   './js/crab-car.js',
+  './js/lucky-wheel.js',
   './js/camera-zoom.js',
   './js/cloud-vfx.js',
   './js/widescreen.js',
@@ -683,6 +724,11 @@ const PRECACHE = [
   /* V76: sheet 🦀 XE CUA CÔNG NGHỆ (js/crab-car.js) — nguồn assets/img/crab_car.png
      2720x1530 lưới 1x3 NỀN TRẮNG, bake bằng `node tools/bake-trans.cjs --crab`. */
   './assets/img/baked/crab_car.png?v=1',
+  /* V81: đĩa VÒNG QUAY MAY MẮN (js/lucky-wheel.js) — bake từ
+     assets/img/lucky_wheel_disc.png 2048² nền trắng. CHƯA đưa baked/
+     lucky_wheel_parts.png vào danh sách: ảnh nguồn 1x3 chưa có, khai báo
+     thừa là addAll() gặp 404 và cả SW install fail; thêm sau khi bake xong. */
+  './assets/img/baked/lucky_wheel_disc.png?v=1',
   // --- V46: ảnh đại diện toàn cảnh thẻ KHU 4 trên Bản Đồ Dịch Chuyển Nhanh.
   //     File này là WebP lossy mang đuôi .jpg — trình duyệt ngửi nội dung nên
   //     vẫn render, nhưng static server trả Content-Type image/jpeg, vì vậy

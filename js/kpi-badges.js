@@ -357,10 +357,28 @@ function kbCss() {
     '.kb-col em{font-style:normal;font-size:7.5px;font-weight:900;color:#6f9a94}',
     '.kb-col.today em{color:#fbbf24}',
     '.kb-lgd{font-size:7.5px;font-weight:800;color:#6f9a94;margin-top:2px;text-align:center}',
-    '#kb-modal.kb-compact .kb-now{font-size:13px}',
-    '#kb-modal.kb-compact .kb-top{padding:6px 10px 4px}',
-    '#kb-modal.kb-compact .kb-row{padding:5px 7px}',
-    '#kb-modal.kb-compact .kb-info s{font-size:8px}',
+    /* Nén màn ngang mobile (kb-compact = --shop-h < 430, tức viewport cao <= 524px:
+       844x390 -> 320, 1024x468 -> 384). Bản cũ chỉ hạ cỡ chữ + padding nhẹ nên
+       phần đỉnh (head + khối xếp hạng + 2 tab) ngốn ~160/320px, vùng cuộn còn
+       ~148px = 4 dòng; ép thêm 1 dòng cho mô tả và chip để dư ra 5-6 huy hiệu. */
+    '#kb-modal.kb-compact{max-width:520px}',
+    '#kb-modal.kb-compact .m-head{padding:5px 10px;font-size:10.5px}',
+    '#kb-modal.kb-compact .kb-top{margin:4px 6px 0;padding:5px 8px 4px;border-radius:9px}',
+    '#kb-modal.kb-compact .kb-now{font-size:12.5px}',
+    '#kb-modal.kb-compact .kb-sub{margin-top:1px;font-size:9px}',
+    '#kb-modal.kb-compact .kb-bar{margin-top:4px;height:6px}',
+    '#kb-modal.kb-compact .kb-chip{margin-top:3px;margin-right:4px;padding:2px 6px;font-size:8.5px}',
+    '#kb-modal.kb-compact .kb-tabs{padding:4px 6px;gap:5px}',
+    '#kb-modal.kb-compact .kb-tab{padding:3px 6px;font-size:9.5px;border-radius:8px}',
+    '#kb-modal.kb-compact .kb-list{padding:3px 8px 8px}',
+    '#kb-modal.kb-compact .kb-row{padding:3px 6px;margin-bottom:3px;gap:6px;border-radius:8px}',
+    '#kb-modal.kb-compact .kb-ic{font-size:14px;width:18px}',
+    '#kb-modal.kb-compact .kb-info b{font-size:9.5px}',
+    '#kb-modal.kb-compact .kb-info s{font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#kb-modal.kb-compact .kb-tag{font-size:7.5px}',
+    '#kb-modal.kb-compact .kb-fix{padding:3px 6px;font-size:8.5px}',
+    '#kb-modal.kb-compact .kb-note{font-size:8px;padding:1px 4px 5px;line-height:1.35;',
+    'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}',
     '#kb-modal.kb-compact .kb-chart{display:none}'
   ].join('');
   document.head.appendChild(s);

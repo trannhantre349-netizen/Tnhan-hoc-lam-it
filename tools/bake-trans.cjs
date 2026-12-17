@@ -7,6 +7,7 @@
        node tools/bake-trans.cjs --bg       ( chỉ 7 ảnh nền )
        node tools/bake-trans.cjs --mounts    ( chỉ 2 sheet phương tiện )
        node tools/bake-trans.cjs --crab      ( chỉ sheet 🦀 Xe Cua Công Nghệ )
+       node tools/bake-trans.cjs --wheel     ( đĩa + phụ kiện VÒNG QUAY MAY MẮN )
        node tools/bake-trans.cjs --debug     ( ghép nền hồng soi viền )
 
    NGUỒN (assets/img/, đều là WebP lossless đổi tên .png, 2720x1530 = 16:9):
@@ -45,7 +46,7 @@ const SRC = path.join(ROOT, 'assets', 'img');
 const OUT = path.join(SRC, 'baked');
 const argv = process.argv.slice(2);
 const DEBUG = argv.includes('--debug');
-const only = argv.find(a => a === '--bg' || a === '--mounts' || a === '--crab');
+const only = argv.find(a => a === '--bg' || a === '--mounts' || a === '--crab' || a === '--wheel');
 
 /* ---------- nền ---------- */
 const BG = [
@@ -70,6 +71,14 @@ const MOUNTS = [
    cột 3 = trở ngang phải (lật ctx.scale(-1,1) khi sang trái) -> đúng thứ tự
    blobs() sắp theo x0, nên đi chung khuôn MOUNTS, chỉ khác cờ chạy. */
 const CRAB = ['crab_car.png', 3, 'crab_car.png'];
+/* V81: VÒNG QUAY MAY MẮN (js/lucky-wheel.js).
+   - đĩa: 2048x2048 nền TRẮNG, mực tròn 1845px ĐÃ căn sẵn tâm 1024 (đo ngoại
+     tuyến), 8 quạt vách ở bội số 45° tính từ 12h. Không đi qua bakeSheet():
+     cụm "không-nền" của nó là 1 khối liền nên ô nào cũng dính mép ảnh.
+   - phụ kiện: sheet 1 hàng x 3 cột (kim chỉ / nút tâm hoa sen / hộp quà) ->
+     dùng đúng khuôn bakeSheet như CRAB. */
+const WHEEL_DISC = ['lucky_wheel_disc.png', 'lucky_wheel_disc.png', 512, 6];
+const WHEEL_PARTS = ['lucky_wheel_parts.png', 3, 'lucky_wheel_parts.png'];
 const CELL = 512, CELL_PAD = 16, FIT = 470;
 
 async function readRGBA(f) {
@@ -240,6 +249,52 @@ function blit(im, mask, blob, out, cellIdx) {
   return { dw, dh };
 }
 
+/* Đĩa tròn: flood-fill biên + feather như sheet, nhưng đóng gói CĂN GIỮA ô vuông
+   và cắt theo vòng tròn — 4 góc vuông của ảnh nguồn trắng sát mép tròn nên chỉ
+   tẩy nền là còn viền trắng mỏng quanh đĩa khi ghép lên nền tối. */
+async function bakeDisc(cfg) {
+  const [f, dst, side, margin] = cfg;
+  const src = path.join(SRC, f);
+  if (!fs.existsSync(src)) { console.log('BỎ QUA (thiếu nguồn): ' + f); return; }
+  const im = await readRGBA(src);
+  const mask = backgroundMask(im);
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) {
+    const i = y * im.w + x;
+    if (mask.bg[i] && !mask.keep[i]) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) { console.log('!! ' + f + ': cả ảnh là nền trắng'); return; }
+  const iw = x1 - x0 + 1, ih = y1 - y0 + 1, avail = side - margin * 2;
+  const k = Math.min(avail / iw, avail / ih), step = Math.max(1, Math.floor(1 / k));
+  const out = new PNG({ width: side, height: side });
+  const ccx = side / 2, ccy = side / 2, rad = (Math.max(iw, ih) * k) / 2 + .75;
+  for (let oy = 0; oy < side; oy++) {
+    const dy = oy - ccy, syC = y0 + ih / 2 + dy / k;
+    for (let ox = 0; ox < side; ox++) {
+      const dx = ox - ccx;
+      if (dx * dx + dy * dy > rad * rad) continue;
+      const sxC = x0 + iw / 2 + dx / k;
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let yy = 0; yy < step; yy++) for (let xx = 0; xx < step; xx++) {
+        const sx = Math.min(im.w - 1, Math.max(0, Math.round(sxC - (step - 1) / 2 + xx)));
+        const sy = Math.min(im.h - 1, Math.max(0, Math.round(syC - (step - 1) / 2 + yy)));
+        const i = sy * im.w + sx, al = mask.bg[i] ? 0 : (mask.keep[i] || 255);
+        r += im.d[i * 4] * al; g += im.d[i * 4 + 1] * al; b += im.d[i * 4 + 2] * al; a += al; n++;
+      }
+      if (!n || a <= 0) continue;
+      const o = (oy * side + ox) * 4;
+      out.data[o] = Math.round(r / a); out.data[o + 1] = Math.round(g / a);
+      out.data[o + 2] = Math.round(b / a); out.data[o + 3] = Math.round(a / n);
+    }
+  }
+  fs.writeFileSync(path.join(OUT, dst), PNG.sync.write(out));
+  console.log('ĐĨA  ' + dst.padEnd(30) + im.w + 'x' + im.h + ' mực ' + iw + 'x' + ih +
+    ' -> ' + side + 'x' + side + ' r=' + rad.toFixed(1) + ' bước ' + step + 'x' + step + '  ' +
+    (fs.statSync(path.join(OUT, dst)).size / 1024).toFixed(0) + 'KB');
+  if (DEBUG) debugPng(out, path.join(ROOT, 'tmp', 'dbg_' + dst));
+}
+
 function debugPng(p, file) {
   const d = Buffer.from(p.data);
   for (let i = 0; i < d.length; i += 4) {
@@ -282,6 +337,7 @@ async function bakeSheet(cfg) {
   fs.mkdirSync(OUT, { recursive: true });
 
   if (only === '--crab') { await bakeSheet(CRAB); return; }
+  if (only === '--wheel') { await bakeDisc(WHEEL_DISC); await bakeSheet(WHEEL_PARTS); return; }
 
   if (only !== '--mounts') {
     for (const [f, tw] of BG) {

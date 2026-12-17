@@ -463,18 +463,33 @@ let xsTabOn = false;
 let xsFresh = 0;   // vừa bấm vào tab: mở bảng ở ĐẦU danh sách, không giữ cuộn của tab IT
 function xsShopTab(on) {
   xsTabOn = !!on;
+  /* Tứ Linh và Tàng Bảo Các cùng vẽ lên .sp-list của #shop-modal: mở tab này
+     phải đóng tab kia, nếu không bảng dưới (🐾) đè danh sách nhưng dòng gợi ý
+     vàng "Tàng Bảo Các còn trống…" của tab trên vẫn nằm chết ở .sp-foot. */
+  if (xsTabOn && typeof TLP !== 'undefined' && TLP) TLP.tabOn = false;
   if (xsTabOn) xsFresh = 1;
   renderShop();
   beep(640, 'triangle', .06, .03);
 }
 /* 844×390: --shop-h ~320px -> nén (xem CSS .xs-compact). Tách riêng vì xoay màn
-   hình / đổi cửa sổ không kéo theo renderShop(), chỉ có xsTick() để ý. */
+   hình / đổi cửa sổ không kéo theo renderShop(), chỉ có xsTick() để ý.
+   V80: cổng compact ĐÃ bật trên màn ngang mobile (320 và 384 đều < 430) nhưng trước
+   đây nó chỉ gắn class cho tab ☯️ rồi gỡ ra ở mọi tab khác -> Phụ Kiện IT / Tủ Đồ /
+   Tứ Linh vẫn vẽ hàng cỡ desktop nên chỉ nhô 1 dòng. spCompactSync() là nhãn CHUNG
+   cho cả #shop-modal, xs-compact chỉ còn là nhãn riêng của panel Tu Tiên. */
+function spCompactSync(m) {
+  if (!m) m = document.getElementById('shop-modal');
+  if (!m) return false;
+  const app = document.getElementById('app');
+  const on = (app ? (parseFloat(getComputedStyle(app).getPropertyValue('--shop-h')) || 560) : 560) < 430;
+  m.classList.toggle('sp-compact', on);
+  return on;
+}
+function xsTabOff() { xsTabOn = false; }   // tab khác mở ra: im lặng nhường chỗ
 function xsCompactSync(m) {
   if (!m) m = document.getElementById('shop-modal');
   if (!m || !xsTabOn) return;
-  const app = document.getElementById('app');
-  const sh = app ? (parseFloat(getComputedStyle(app).getPropertyValue('--shop-h')) || 560) : 560;
-  m.classList.toggle('xs-compact', sh < 430);
+  m.classList.toggle('xs-compact', spCompactSync(m));
 }
 /* innerHTML cả danh sách = node .sp-list bị thay → scrollTop về 0, người chơi
    đang lăn tới món nào bị bật lên đầu (nghe như "bảng không cuộn"). Đọc vị trí
@@ -555,6 +570,7 @@ renderShop = function () {
   } else {
     mine.classList.remove('act');
     m.classList.remove('xs-compact');
+    spCompactSync(m);            // tab IT/Tứ Linh vẫn cần nhãn nén chung
   }
 };
 /* Hai hàm đổi tab của IT phải tắt tab Tu Tiên, nếu không panel cũ ở lại. */
@@ -903,8 +919,11 @@ function xsTick() {
        updateBuffBar tự early-return khi chữ ký buff không đổi nên gọi dày vô hại. */
     if (typeof updateBuffBar === 'function') { try { updateBuffBar(); } catch (e) {} }
     const m = document.getElementById('shop-modal');
+    if (m && m.style.display === 'flex') {
+      spCompactSync(m);          // nhãn nén chung, chạy cả khi đang ở tab khác
+      if (xsTabOn) xsCompactSync(m);
+    }
     if (xsTabOn && m && m.style.display === 'flex') {
-      xsCompactSync(m);
       const sg = xsSig();
       const list = m.querySelector('.sp-list');
       if (list && sg !== XS_ST.sig) {
@@ -935,7 +954,8 @@ window.XIANXIA_SHOP = {
   buyThach: xsBuyThach, useThach: xsUseThach, buyDan: xsBuyDan, useDan: xsUseDan,
   buyDD: xsBuyDD, boostOnce: xsBoostOnce, buyPerm: xsBuyPerm, buySword: xsBuySword,
   flySet: xsFlySet, yunGong: xsYunGong,
-  tabSet: xsShopTab, panel: xsPanel, foot: xsFoot, paintIcons: xsPaintIcons,
+  tabSet: xsShopTab, tabOff: xsTabOff, compactSync: spCompactSync,
+  panel: xsPanel, foot: xsFoot, paintIcons: xsPaintIcons,
   iconTo: xsIconTo, sheet: xsSheet, fx: XS_FX, tick: xsTick,
   prices: { thach: XS_THACH, thach5: XS_THACH5, dan: XS_DAN, dd: XS_DD_PRICE,
     boost: XS_BOOST_ONCE, perm: XS_PERM_PRICE, sword: XS_SWORD_PRICE },

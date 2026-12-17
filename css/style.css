@@ -2145,6 +2145,9 @@ body.modal-open .mobile-touch-bar, body.modal-open #chat-box { opacity: 0 !impor
   background: rgba(253, 224, 71, .12); border: 1px solid rgba(253, 224, 71, .4);
   border-radius: 9px; padding: 3px 10px; white-space: nowrap;
 }
+/* ".sp-head b" ở trên là nhãn cho <b>CỬA HÀNG IT</b> nhưng cũng ăn luôn <b>số coin</b>
+   trong ví → xuống dòng thứ hai, đội header thêm ~19px ở MỌI cỡ màn. */
+.sp-wallet b { display: inline; font-size: inherit; letter-spacing: 0; }
 .sp-x {
   width: 22px; height: 20px; border-radius: 5px; background: #2a3a58; color: #cbd5e1;
   display: grid; place-items: center; font-size: 11px; cursor: pointer; flex-shrink: 0;
@@ -2197,6 +2200,53 @@ body.modal-open .mobile-touch-bar, body.modal-open #chat-box { opacity: 0 !impor
   background: #0a1120; border-top: 1px solid #1e2d49; min-height: 20px; flex-shrink: 0;
 }
 .sp-foot b { color: #fff; }
+
+/* ============================================================
+   V80 — CHẾ ĐỘ NÉN MÀN NGANG MOBILE cho CỬA HÀNG IT (#shop-modal.sp-compact)
+   Nhãn do xianxia-shop.js spCompactSync() gắn theo --shop-h < 430, tức viewport
+   cao <= 524px (844x390 -> 320, 1024x468 -> 384). Trước đây chỉ tab ☯️ Tàng Bảo
+   Các có nhãn (.xs-compact) nên Phụ Kiện IT / Tủ Đồ / Tứ Linh vẫn vẽ header, tab,
+   thẻ và footer cỡ desktop: trong ~320px nội vi chỉ nhô đúng 1 dòng Thần Thú.
+   max-width phải thắng style nội tuyến của shopBox() nên cần !important.
+   KHÔNG khai scrollbar-width/scrollbar-color ở đây — Chrome sẽ bỏ hết
+   ::-webkit-scrollbar của .sp-list.
+   ============================================================ */
+#shop-modal.sp-compact { max-width: 560px !important; }
+#shop-modal.sp-compact .sp-head { padding: 5px 9px; gap: 7px; }
+#shop-modal.sp-compact .sp-logo { width: 22px; height: 22px; border-radius: 6px; font-size: 12px; }
+#shop-modal.sp-compact .sp-head b { font-size: 12px; }
+#shop-modal.sp-compact .sp-head small { display: none; }
+#shop-modal.sp-compact .sp-wallet { font-size: 11px; padding: 2px 7px; }
+#shop-modal.sp-compact .sp-x { width: 20px; height: 18px; }
+#shop-modal.sp-compact .sp-tabs { padding: 4px 8px 0; gap: 4px; }
+#shop-modal.sp-compact .sp-tab { font-size: 9.5px; padding: 4px 8px; border-radius: 7px 7px 0 0; }
+#shop-modal.sp-compact .sp-tab-hint { display: none; }
+#shop-modal.sp-compact .sp-list { padding: 5px 8px; gap: 5px; }
+#shop-modal.sp-compact .sp-item { padding: 4px 8px; gap: 7px; border-radius: 9px; }
+#shop-modal.sp-compact .sp-ic { width: 26px; height: 26px; border-radius: 7px; font-size: 14px; }
+#shop-modal.sp-compact .sp-info b { font-size: 11px; }
+#shop-modal.sp-compact .sp-eff { font-size: 9px; margin-top: 1px; }
+#shop-modal.sp-compact .sp-info small { display: none; }
+#shop-modal.sp-compact .sp-buy { min-width: 62px; padding: 3px 7px; font-size: 10px; }
+#shop-modal.sp-compact .sp-buy b { font-size: 9.5px; }
+#shop-modal.sp-compact .sp-own { font-size: 9.5px; padding: 4px 7px; }
+/* Footer là dòng gợi ý vàng: một dòng thôi, phần dài người chơi đọc ở thẻ. */
+#shop-modal.sp-compact .sp-foot {
+  padding: 4px 10px; font-size: 9.5px; line-height: 1.35; min-height: 0; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;
+}
+/* 👕 Tủ Đồ: ảnh 126x152 trong lưới 4 cột ăn hết chiều dọc, nén còn 96x116. */
+#shop-modal.sp-compact .wd-list { padding: 6px; }
+#shop-modal.sp-compact .wd-grid { gap: 5px; }
+#shop-modal.sp-compact .wd-card { padding: 4px 4px 5px; gap: 2px; border-radius: 9px; }
+#shop-modal.sp-compact .wd-cv { width: 96px; height: 116px; }
+#shop-modal.sp-compact .wd-nm { font-size: 10px; line-height: 1.15; }
+#shop-modal.sp-compact .wd-at { font-size: 8px; line-height: 1.2; }
+#shop-modal.sp-compact .wd-eff { font-size: 8.5px; line-height: 1.2; }
+#shop-modal.sp-compact .wd-equip, #shop-modal.sp-compact .wd-on { font-size: 9.5px; padding: 3px 8px; }
+#shop-modal.sp-compact .wd-buy { font-size: 9.5px; padding: 3px 7px; }
+#shop-modal.sp-compact .wd-note { margin-top: 4px; font-size: 8.5px; }
+#shop-modal.wd-mode.sp-compact .sp-foot { height: 30px; }
 
 /* ---------- 👕 tab Tủ Đồ IT (skin vẽ bằng Canvas) ---------- */
 .sp-tabs { display: flex; align-items: center; gap: 6px; padding: 7px 10px 0; background: #0b1220; flex-shrink: 0; }

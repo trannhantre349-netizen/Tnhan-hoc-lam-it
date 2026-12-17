@@ -262,11 +262,33 @@ function atRound(x, y, w, h, r) {
   ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 }
+/* Cụm [icon][TÊN KHU] căn bằng TAY, không giao cho textAlign:'center':
+   measureText cộng advance nguyên của emoji (đo thật 🏙️ = 41px) trong khi mực
+   chỉ vẽ ~29px, nên cả dòng bị đẩy lệch phải ~26px và sát mép khung. Ở đây gán
+   ctx.font TRƯỚC khi đo (sai thứ tự là measureText trả số của font cũ), đo riêng
+   icon và chữ, rồi đặt cụm tại startX = cx - total/2. Chuồng chữ tự hạ theo tỉ lệ
+   khi vẫn chật, nhưng chỉ SAU khi đã nới khung tới 92% chiều ngang khung hình. */
+function atTitle(c, W, u) {
+  const a = AT_AREAS[c.area], gap = 9 * u, pad = 20 * u, min = Math.max(11, 13 * u);
+  const measure = fs => {
+    ctx.font = '900 ' + Math.round(fs) + 'px ' + AT_FONT;
+    const iw = ctx.measureText(a.icon).width, tw = ctx.measureText(a.title).width;
+    return { fs: fs, iw: iw, tw: tw, w: iw + gap + tw };
+  };
+  ctx.save();                                    // chỉ đo: trả nguyên font cũ cho người vẽ
+  let t = measure(30 * u);
+  const bw = Math.max(Math.min(W * .86, 640 * u), Math.min(W * .92, t.w + pad * 2));
+  for (let i = 0; i < 5 && t.w + pad * 2 > bw && t.fs > min; i++) {
+    t = measure(Math.max(min, t.fs * (bw - pad * 2) / t.w));
+  }
+  ctx.restore();
+  return { bw: bw, t: t };
+}
 function atBanner(c, W, H, alpha) {
   const a = AT_AREAS[c.area];
   const u = H / 600;                                  // mọi cỡ chữ theo chiều cao khung
-  const bw = Math.min(W * .86, 640 * u), bh = 104 * u;
-  const bx = (W - bw) / 2, by = (H - bh) / 2;
+  const fit = atTitle(c, W, u), bw = fit.bw, bh = 104 * u;
+  const bx = (W - bw) / 2, by = (H - bh) / 2, x0 = W / 2 - fit.t.w / 2;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 18 * u;
@@ -282,15 +304,26 @@ function atBanner(c, W, H, alpha) {
   ctx.fillRect(bx - 46 * u, by + bh / 2 - 1.5 * u, 40 * u, 3 * u);
   ctx.fillRect(bx + bw + 6 * u, by + bh / 2 - 1.5 * u, 40 * u, 3 * u);
   ctx.globalAlpha = alpha;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = '#8fd8bd';
   ctx.font = '800 ' + Math.round(11 * u) + 'px ' + AT_FONT;
+  ctx.textAlign = 'center';
   ctx.fillText('CHUYỂN KHU', W / 2, by + 20 * u);
   ctx.fillStyle = '#fde047';
-  ctx.font = '900 ' + Math.round(30 * u) + 'px ' + AT_FONT;
-  ctx.fillText(a.icon + '  ' + a.title, W / 2, by + 48 * u);
+  ctx.textAlign = 'left';
+  /* PHẢI gán font đúng bằng cỡ đã đo ở atTitle(): đo 30px mà vẽ bằng font còn
+     sót của dòng trên (11px) thì chữ ngắn hơn chỗ trống → cả dải lệch trái. */
+  ctx.font = '900 ' + Math.round(fit.t.fs) + 'px ' + AT_FONT;
+  ctx.fillText(a.icon, x0, by + 48 * u);
+  ctx.fillText(a.title, x0 + fit.t.iw + 9 * u, by + 48 * u);
+  /* Dòng phụ vẫn căn giữa; co chữ nếu dài hơn chuồng (màn ngang hẹp). */
   ctx.fillStyle = '#cfeee2';
-  ctx.font = '700 ' + Math.round(13 * u) + 'px ' + AT_FONT;
+  let fsSub = Math.round(13 * u);
+  ctx.font = '700 ' + fsSub + 'px ' + AT_FONT;
+  while (fsSub > Math.round(8 * u) && ctx.measureText(a.sub).width > bw - 32 * u) {
+    fsSub -= 1; ctx.font = '700 ' + fsSub + 'px ' + AT_FONT;
+  }
+  ctx.textAlign = 'center';
   ctx.fillText(a.sub, W / 2, by + 80 * u);
   ctx.restore();
 }
@@ -379,6 +412,42 @@ function atDraw(now) {
 }
 
 /* ---------- 9. MÓC NỐI (ADD-ONLY) ---------- */
+/* V80 — CỬA CHẶN BANNER DOM: #banner (showBanner, khung tím .violet của Khu 5,
+   Khu 3, Khu 4, Khu 8) là thẻ DOM nằm TRÊN #cv nên nó đè thẳng lên cắt cảnh.
+   ipEnter() gọi showBanner ngay trong lượt update() đổi cảnh — tức sớm hơn một
+   khung hình so với lúc atStart() kịp phát hiện S.scene khác — nên cửa chặn phải
+   nhìn cả trạng thái CHỜ phim, không chỉ AT.cut. Lời banner được giữ lại và phát
+   lại 120ms sau khi phim tắt hẳn (fade ra tính luôn), nhờ đó 3,2 giây tự tắt của
+   banner bắt đầu từ lúc người chơi thực sự thấy cảnh mới. */
+const AT_HOLD = { args: null, t: 0, el: null, play: null };
+function atPending() {
+  if (AT.cut) return true;
+  if (typeof S === 'undefined' || !S) return false;
+  return S.scene !== AT.prev && !!AT_AREAS[S.scene] && !!AT_AREAS[AT.prev];
+}
+function atDomOff() {
+  const bn = AT_HOLD.el || (AT_HOLD.el = document.getElementById('banner'));
+  if (bn && bn.className) bn.className = '';
+}
+function atGate(now) {
+  if (atPending()) { atDomOff(); return; }
+  if (!AT_HOLD.args || now - AT_HOLD.t < 120) return;
+  const a = AT_HOLD.args; AT_HOLD.args = null;
+  try { AT_HOLD.play.apply(null, a); } catch (e) {}
+}
+function atBannerHook() {
+  if (window.__atBannerHook || typeof showBanner !== 'function') return;
+  window.__atBannerHook = 1;
+  const old = showBanner;
+  AT_HOLD.play = old;
+  showBanner = function (top, main, sub, cls) {
+    if (!atPending()) return old.apply(this, arguments);
+    AT_HOLD.args = [top, main, sub, cls];
+    AT_HOLD.t = performance.now();
+    atDomOff();
+  };
+}
+atBannerHook();
 if (typeof update === 'function' && !window.__atUpdHook) {
   window.__atUpdHook = 1;
   const _atOldUpd = update;
@@ -391,6 +460,7 @@ if (typeof update === 'function' && !window.__atUpdHook) {
     AT.prev = sc;
     try { atStep(now); } catch (e) {}
     try { atWarm(now); } catch (e) {}
+    try { atBannerHook(); atGate(now); } catch (e) {}
     return _atOldUpd.apply(this, arguments);
   };
 }
@@ -411,6 +481,15 @@ if (typeof doAction === 'function' && !window.__atActHook) {
 /* ---------- MẶT NẠ DEVTOOLS ---------- */
 window.AREA_TRANS = {
   areas: AT_AREAS, cut: function () { return AT.cut; },
+  /* V80 cho các module khác hỏi: đang chiếu cắt cảnh (hoặc sắp chiếu) hay không.
+     isPlaying() = phim ĐANG chạy kể cả fade ra; pending() = thêm cả tick đổi cảnh
+     mà atStart() chưa kịp thấy. Banner giới thiệu khu phải đợi isPlaying() hết. */
+  get active() { return !!AT.cut; },
+  isPlaying: function () { return !!AT.cut; },
+  pending: atPending,
+  hold: function () { return AT_HOLD.args; },
+  /* Giây còn lại của phim, 0 khi không có phim. */
+  left: function () { return AT.cut ? Math.max(0, AT_DUR - (performance.now() - AT.cut.t0)) : 0; },
   /* Trạng thái hâm nóng để soi bằng console: {on, còn lại, giờ ảnh gần nhất}. */
   warm: function () { return { on: AT_WARM.on, left: AT_WARM.q.length, last: Math.round(AT_WARM.last) }; },
   /* Chơi thử một cắt cảnh tại chỗ (không đổi cảnh thật): AREA_TRANS.play('HELL') */
